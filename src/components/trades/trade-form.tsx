@@ -859,7 +859,7 @@ export function TradeForm({
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="grid grid-cols-[1fr_1fr_auto_auto] gap-2 p-3">
+                <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
                   <Select
                     value={chart.imageType}
                     onChange={(event) =>

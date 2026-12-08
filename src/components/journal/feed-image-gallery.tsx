@@ -29,37 +29,50 @@ export function FeedImageGallery({
 }) {
   const [open, setOpen] = useState(false);
   const [pageStart, setPageStart] = useState(0);
+  const [modalPageSize, setModalPageSize] = useState(MODAL_PAGE_SIZE);
   const [previewStart, setPreviewStart] = useState(0);
-  const visible = images.slice(pageStart, pageStart + MODAL_PAGE_SIZE);
+  const visible = images.slice(pageStart, pageStart + modalPageSize);
   const previewImages = images.slice(
     previewStart,
     previewStart + PREVIEW_PAGE_SIZE,
   );
   const previous = () =>
-    setPageStart((value) => Math.max(0, value - MODAL_PAGE_SIZE));
+    setPageStart((value) => Math.max(0, value - modalPageSize));
   const next = () =>
     setPageStart((value) =>
       Math.min(
-        Math.floor((images.length - 1) / MODAL_PAGE_SIZE) * MODAL_PAGE_SIZE,
-        value + MODAL_PAGE_SIZE,
+        Math.floor((images.length - 1) / modalPageSize) * modalPageSize,
+        value + modalPageSize,
       ),
     );
   function openAt(index: number) {
-    setPageStart(Math.floor(index / MODAL_PAGE_SIZE) * MODAL_PAGE_SIZE);
+    setPageStart(Math.floor(index / modalPageSize) * modalPageSize);
     setOpen(true);
   }
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 639px)");
+    const syncPageSize = () => {
+      const nextSize = media.matches ? 1 : MODAL_PAGE_SIZE;
+      setModalPageSize(nextSize);
+      setPageStart((value) => Math.floor(value / nextSize) * nextSize);
+    };
+    syncPageSize();
+    media.addEventListener("change", syncPageSize);
+    return () => media.removeEventListener("change", syncPageSize);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
       if (event.key === "ArrowLeft")
-        setPageStart((value) => Math.max(0, value - MODAL_PAGE_SIZE));
+        setPageStart((value) => Math.max(0, value - modalPageSize));
       if (event.key === "ArrowRight")
         setPageStart((value) =>
           Math.min(
-            Math.floor((images.length - 1) / MODAL_PAGE_SIZE) * MODAL_PAGE_SIZE,
-            value + MODAL_PAGE_SIZE,
+            Math.floor((images.length - 1) / modalPageSize) * modalPageSize,
+            value + modalPageSize,
           ),
         );
     };
@@ -69,7 +82,7 @@ export function FeedImageGallery({
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = "";
     };
-  }, [images.length, open]);
+  }, [images.length, modalPageSize, open]);
 
   return (
     <>
@@ -226,7 +239,7 @@ export function FeedImageGallery({
               </figure>
             ))}
           </div>
-          {pageStart + MODAL_PAGE_SIZE < images.length ? (
+          {pageStart + modalPageSize < images.length ? (
             <button
               type="button"
               aria-label="Next charts"
@@ -239,10 +252,10 @@ export function FeedImageGallery({
               <ChevronRight className="h-6 w-6" />
             </button>
           ) : null}
-          {images.length > MODAL_PAGE_SIZE ? (
+          {images.length > modalPageSize ? (
             <span className="absolute bottom-5 left-1/2 -translate-x-1/2 text-xs text-muted">
               {pageStart + 1}-
-              {Math.min(pageStart + MODAL_PAGE_SIZE, images.length)} of{" "}
+              {Math.min(pageStart + modalPageSize, images.length)} of{" "}
               {images.length}
             </span>
           ) : null}

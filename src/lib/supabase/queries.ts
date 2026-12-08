@@ -4,7 +4,7 @@ import {
   compareTimeframesDescending,
   normalizeJournalMode,
 } from "@/lib/trading/config";
-import type { Instrument, Trade } from "@/types/database";
+import type { Instrument, PlaybookChapter, Trade } from "@/types/database";
 import { cache } from "react";
 
 const TRADE_SELECT =
@@ -114,6 +114,91 @@ export async function getTrade(id: string): Promise<Trade | null> {
   if (error) throw error;
   if (!data) return null;
   return (await withSignedImages([data as unknown as Trade]))[0];
+}
+
+function normalizePlaybookChapter(chapter: PlaybookChapter): PlaybookChapter {
+  return {
+    ...chapter,
+    sections: (chapter.sections ?? [])
+      .toSorted((a, b) => a.position - b.position)
+      .map((section) => ({
+        ...section,
+        slides: (section.slides ?? []).toSorted(
+          (a, b) => a.position - b.position,
+        ),
+      })),
+  };
+}
+
+async function withSignedPlaybookMedia(chapters: PlaybookChapter[]) {
+  const normalized = chapters.map(normalizePlaybookChapter);
+  const paths = [
+    ...new Set(
+      normalized.flatMap((chapter) => [
+        ...(chapter.cover_path ? [chapter.cover_path] : []),
+        ...chapter.sections.flatMap((section) =>
+          section.slides.map((slide) => slide.storage_path),
+        ),
+      ]),
+    ),
+  ];
+  if (!paths.length) return normalized;
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage
+    .from("playbook-media")
+    .createSignedUrls(paths, 3600);
+  if (error) throw error;
+  const urls = new Map(
+    data?.map((item, index) => [paths[index], item.signedUrl]),
+  );
+  return normalized.map((chapter) => {
+    const firstCourseSlide = chapter.sections
+      .find((section) => section.kind === "course")
+      ?.slides.at(0);
+    return {
+      ...chapter,
+      cover_url: urls.get(
+        chapter.cover_path ?? firstCourseSlide?.storage_path ?? "",
+      ),
+      sections: chapter.sections.map((section) => ({
+        ...section,
+        slides: section.slides.map((slide) => ({
+          ...slide,
+          signed_url: urls.get(slide.storage_path),
+        })),
+      })),
+    };
+  });
+}
+
+const PLAYBOOK_SELECT =
+  "*, sections:playbook_sections(*, slides:playbook_slides(*))";
+
+export async function getPlaybookChapters(): Promise<PlaybookChapter[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("playbook_chapters")
+    .select(PLAYBOOK_SELECT)
+    .order("position")
+    .order("created_at");
+  if (error) throw error;
+  return withSignedPlaybookMedia((data ?? []) as unknown as PlaybookChapter[]);
+}
+
+export async function getPlaybookChapter(
+  id: string,
+): Promise<PlaybookChapter | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("playbook_chapters")
+    .select(PLAYBOOK_SELECT)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return (
+    await withSignedPlaybookMedia([data as unknown as PlaybookChapter])
+  )[0];
 }
 
 export type JournalPreferences = {

@@ -44,14 +44,17 @@ export function TradeCalendar({
     new Map<string, Trade[]>(),
   );
   return (
-    <div className="surface overflow-x-auto">
-      <div className="min-w-[900px]">
-        <div className="grid grid-cols-[repeat(7,minmax(100px,1fr))_170px] border-b border-primary/10 bg-primary/[0.035]">
+    <div className="surface overflow-hidden">
+      <div>
+        <div className="grid grid-cols-7 border-b border-primary/10 bg-primary/[0.035] lg:grid-cols-[repeat(7,minmax(0,1fr))_170px]">
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Week"].map(
             (day) => (
               <div
                 key={day}
-                className="px-2 py-2.5 text-center text-xs font-medium uppercase tracking-wider text-muted"
+                className={cn(
+                  "px-1 py-2.5 text-center text-[10px] font-medium uppercase tracking-wider text-muted sm:px-2 sm:text-xs",
+                  day === "Week" && "hidden lg:block",
+                )}
               >
                 {day}
               </div>
@@ -87,7 +90,7 @@ export function TradeCalendar({
           return (
             <div
               key={first}
-              className="grid grid-cols-[repeat(7,minmax(100px,1fr))_170px]"
+              className="grid grid-cols-7 lg:grid-cols-[repeat(7,minmax(0,1fr))_170px]"
             >
               {days.map((day) => {
                 const key = format(day, "yyyy-MM-dd");
@@ -102,7 +105,7 @@ export function TradeCalendar({
                     href={`/journal/${key}`}
                     prefetch
                     className={cn(
-                      "min-h-24 border-b border-r border-border/80 p-2.5 transition hover:bg-primary/[0.045] sm:min-h-28",
+                      "min-h-20 min-w-0 border-b border-r border-border/80 p-1.5 transition hover:bg-primary/[0.045] sm:min-h-28 sm:p-2.5",
                       !isSameMonth(day, month) && "opacity-25",
                       isToday(day) && "bg-primary/[0.075]",
                     )}
@@ -119,12 +122,12 @@ export function TradeCalendar({
                       {entries.length ? (
                         <RValue
                           value={dayR}
-                          className="text-sm font-semibold"
+                          className="text-[10px] font-semibold sm:text-sm"
                         />
                       ) : null}
                     </div>
                     {entries.length ? (
-                      <div className="mt-2 grid gap-1">
+                      <div className="mt-2 hidden gap-1 sm:grid">
                         {(["live", "study", "practice"] as const).map(
                           (mode) => {
                             const modeTrades = entries.filter(
@@ -149,7 +152,7 @@ export function TradeCalendar({
                   </Link>
                 );
               })}
-              <aside className="min-h-24 border-b border-border bg-gradient-to-br from-primary/[0.075] to-surface p-3 sm:min-h-28">
+              <aside className="col-span-7 grid min-h-20 grid-cols-2 items-center gap-x-4 border-b border-border bg-gradient-to-br from-primary/[0.075] to-surface p-3 sm:grid-cols-4 lg:col-span-1 lg:block lg:min-h-28">
                 <strong
                   className={cn(
                     "block font-mono text-lg",
@@ -158,16 +161,16 @@ export function TradeCalendar({
                 >
                   {signedR(totalR)}
                 </strong>
-                <dl className="mt-2 grid gap-1 text-xs text-muted">
-                  <div className="flex justify-between">
+                <dl className="col-span-2 grid grid-cols-3 gap-3 text-xs text-muted sm:col-span-3 lg:mt-2 lg:grid-cols-1 lg:gap-1">
+                  <div className="flex flex-col sm:flex-row sm:justify-between">
                     <dt>Trades</dt>
                     <dd>{count}</dd>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex flex-col sm:flex-row sm:justify-between">
                     <dt>Win rate</dt>
                     <dd>{count ? Math.round((wins / count) * 100) : 0}%</dd>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex flex-col sm:flex-row sm:justify-between">
                     <dt>Green days</dt>
                     <dd>
                       {green}/{daily.length}

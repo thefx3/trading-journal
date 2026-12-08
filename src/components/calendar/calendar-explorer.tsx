@@ -72,7 +72,7 @@ export function CalendarExplorer({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <nav
           aria-label="Calendar mode"
-          className="inline-flex rounded-lg border border-border bg-surface p-1"
+          className="grid w-full grid-cols-4 rounded-lg border border-border bg-surface p-1 sm:inline-flex sm:w-auto"
         >
           {MODES.map((mode) => (
             <button
@@ -80,7 +80,7 @@ export function CalendarExplorer({
               type="button"
               onClick={() => update({ mode })}
               className={cn(
-                "cursor-pointer rounded-md px-3.5 py-2 text-sm capitalize text-muted transition hover:text-foreground",
+                "min-w-0 cursor-pointer rounded-md px-1.5 py-2 text-sm capitalize text-muted transition hover:text-foreground sm:px-3.5",
                 state.mode === mode && [MODE_STYLES[mode], "font-semibold"],
               )}
             >

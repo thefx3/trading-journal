@@ -13,7 +13,7 @@ export function HeaderControls({
   showAddTrade?: boolean;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1 xl:justify-end xl:pb-0">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
       <MarketClock
         timezone={preferences.timezone}
         timeFormat={preferences.timeFormat}

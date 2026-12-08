@@ -88,7 +88,7 @@ export function JournalModeView({
   const dayMetrics = dayMetricsByDate[activeDate] ?? dayMetricsByDate[firstDay];
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
       <main className="min-w-0">
         <FeedFilters active={activeMode} onChange={changeMode} />
         <p className="mb-2 text-sm text-muted">
@@ -115,8 +115,8 @@ export function JournalModeView({
           onActiveDateChange={updateActiveDate}
         />
       </main>
-      <aside className="pt-4 xl:sticky xl:top-3 xl:self-start xl:pt-0">
-        <div className="grid content-start gap-3 xl:max-h-[calc(100vh-1.5rem)] xl:overflow-y-auto xl:pr-1">
+      <aside className="min-w-0 pt-4 xl:sticky xl:top-3 xl:self-start xl:pt-0">
+        <div className="grid min-w-0 content-start gap-3">
           {dayMetrics ? (
             <DayOverview
               key={activeDate}

@@ -95,3 +95,36 @@ export interface Trade {
   images: TradeImage[];
   study_entries: StudyEntry[];
 }
+
+export type PlaybookSectionKind = "course" | "example";
+
+export interface PlaybookSlide {
+  id: string;
+  section_id: string;
+  storage_path: string;
+  position: number;
+  created_at: string;
+  signed_url?: string | null;
+}
+
+export interface PlaybookSection {
+  id: string;
+  chapter_id: string;
+  kind: PlaybookSectionKind;
+  title: string | null;
+  position: number;
+  created_at: string;
+  slides: PlaybookSlide[];
+}
+
+export interface PlaybookChapter {
+  id: string;
+  user_id: string;
+  title: string;
+  cover_path: string | null;
+  position: number;
+  created_at: string;
+  updated_at: string;
+  cover_url?: string | null;
+  sections: PlaybookSection[];
+}

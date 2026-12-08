@@ -14,7 +14,7 @@ import type { Trade, TradeImage } from "@/types/database";
 function enlargedRowClass(imageCount: number) {
   if (imageCount === 1) return "w-full max-w-5xl grid-cols-1";
   if (imageCount === 2) return "w-full max-w-[1500px] grid-cols-2";
-  return "min-w-full";
+  return "w-full";
 }
 
 function TradeCardGallery({
@@ -42,14 +42,19 @@ function TradeCardGallery({
 
   return (
     <>
-      <div className="flex items-start gap-px overflow-x-auto overscroll-x-contain bg-border">
+      <div
+        className="grid items-start gap-px bg-border"
+        style={{
+          gridTemplateColumns: `repeat(${images.length}, minmax(0, 1fr))`,
+        }}
+      >
         {images.map((image) => (
           <button
             key={image.id}
             type="button"
             aria-label={`Open all ${symbol} charts from ${image.timeframe}`}
             onClick={() => setOpen(true)}
-            className="w-48 shrink-0 cursor-zoom-in text-left ring-1 ring-inset ring-border focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60 sm:w-56 lg:w-64 xl:w-72"
+            className="min-w-0 cursor-zoom-in text-left ring-1 ring-inset ring-border focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
           >
             <TradeChartImage
               image={image}
@@ -79,7 +84,7 @@ function TradeCardGallery({
             <X className="h-5 w-5" />
           </button>
           <div
-            className="w-full overflow-x-auto bg-chart-frame shadow-2xl"
+            className="w-full overflow-hidden bg-chart-frame shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div
@@ -90,7 +95,7 @@ function TradeCardGallery({
               style={
                 images.length > 2
                   ? {
-                      gridTemplateColumns: `repeat(${images.length}, minmax(320px, 1fr))`,
+                      gridTemplateColumns: `repeat(${images.length}, minmax(0, 1fr))`,
                     }
                   : undefined
               }

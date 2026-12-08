@@ -377,14 +377,6 @@ a.filter-chip-active:hover {
   [aria-label="Instrument feeds"]::-webkit-scrollbar {
     display: none;
   }
-  [aria-label="Calendar mode"] {
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  [aria-label="Calendar mode"]::-webkit-scrollbar {
-    display: none;
-  }
 }
 
 /* Active segmented controls that predate filter-chip-active. */

@@ -30,7 +30,7 @@ const links: NavigationItem[] = [
   { href: "/journal/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/trades", label: "Trades", icon: List },
   { href: "/statistics", label: "Statistics", icon: BarChart3, soon: true },
-  { href: "/playbook", label: "Playbook", icon: Library, soon: true },
+  { href: "/playbook", label: "Playbook", icon: Library },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 function isActive(pathname: string, href: string) {
