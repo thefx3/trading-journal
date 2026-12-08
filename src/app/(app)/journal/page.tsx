@@ -2,7 +2,6 @@ import { addDays, format, isValid, parseISO, startOfWeek } from "date-fns";
 import { JournalHeader } from "@/components/journal/journal-header";
 import { JournalModeView } from "@/components/journal/journal-mode-view";
 import { MobileHomeFeed } from "@/components/mobile/home-feed";
-import type { MobileMode } from "@/components/mobile/mode-tabs";
 import {
   getJournalPreferences,
   getTradeSummaries,
@@ -17,21 +16,9 @@ import {
   calculateMetrics,
   calculateWeeklyOverview,
 } from "@/lib/trading/metrics";
+import { currentDateInTimezone } from "@/lib/trading/date";
+import { parseMobileMode } from "@/lib/trading/mobile";
 import type { JournalMode } from "@/types/database";
-
-function currentDateIn(timezone: string) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date())
-      .map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
 
 export default async function JournalPage({
   searchParams,
@@ -48,7 +35,7 @@ export default async function JournalPage({
       ? params.mode
       : "all"
   ) as JournalMode | "all";
-  const todayKey = currentDateIn(preferences.timezone);
+  const todayKey = currentDateInTimezone(preferences.timezone);
   const parsedDate = parseISO(params.date ?? todayKey);
   const selectedDate = isValid(parsedDate) ? parsedDate : parseISO(todayKey);
   const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 });
@@ -134,13 +121,7 @@ export default async function JournalPage({
           initialHasMore={allTrades.some(
             (trade) => trade.trade_date < mobileOldestWeekStartKey,
           )}
-          initialMode={
-            (params.mode === "study" ||
-            params.mode === "practice" ||
-            params.mode === "all"
-              ? params.mode
-              : "live") as MobileMode
-          }
+          initialMode={parseMobileMode(params.mode)}
         />
       </div>
       <div className="hidden lg:block">

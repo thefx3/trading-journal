@@ -3,10 +3,12 @@
 import { format, parseISO } from "date-fns";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { MobileModeTabs, type MobileMode } from "./mode-tabs";
+import { useMemo } from "react";
+import { MobileModeTabs } from "./mode-tabs";
 import { MobileTradeCard } from "./trade-card";
+import { useMobileMode } from "./use-mobile-mode";
 import { RValue } from "@/components/trades/result";
+import type { MobileMode } from "@/lib/trading/mobile";
 import type { Trade } from "@/types/database";
 
 export function MobileDayFeed({
@@ -19,7 +21,7 @@ export function MobileDayFeed({
   initialMode: MobileMode;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState(initialMode);
+  const [mode, changeMode] = useMobileMode(initialMode);
   const visible = useMemo(
     () =>
       mode === "all"
@@ -31,14 +33,6 @@ export function MobileDayFeed({
     (sum, trade) => sum + Number(trade.realized_r ?? 0),
     0,
   );
-
-  function changeMode(nextMode: MobileMode) {
-    setMode(nextMode);
-    const url = new URL(window.location.href);
-    if (nextMode === "live") url.searchParams.delete("mode");
-    else url.searchParams.set("mode", nextMode);
-    window.history.replaceState(null, "", url);
-  }
 
   return (
     <div className="-mx-3 sm:mx-auto sm:max-w-2xl">

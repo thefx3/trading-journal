@@ -15,6 +15,37 @@ import { cache } from "react";
 const TRADE_SELECT =
   "*, instrument:instruments(*), images:trade_images(*), study_entries:study_entries(*)";
 const RECORDED_TRADE_FILTER = "trade_status.eq.taken,trade_status.is.null";
+const SIGNED_URL_BATCH_SIZE = 100;
+type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+async function createSignedUrlMap(
+  supabase: ServerSupabaseClient,
+  bucket: "trade-charts" | "playbook-media",
+  paths: string[],
+) {
+  const uniquePaths = [...new Set(paths)];
+  const batches = Array.from(
+    { length: Math.ceil(uniquePaths.length / SIGNED_URL_BATCH_SIZE) },
+    (_, index) =>
+      uniquePaths.slice(
+        index * SIGNED_URL_BATCH_SIZE,
+        (index + 1) * SIGNED_URL_BATCH_SIZE,
+      ),
+  );
+  const batchResults = await Promise.all(
+    batches.map(async (batch) => {
+      const { data, error } = await supabase.storage
+        .from(bucket)
+        .createSignedUrls(batch, 3600);
+      if (error) throw error;
+      return batch.flatMap((path, index) => {
+        const signedUrl = data?.[index]?.signedUrl;
+        return signedUrl ? [[path, signedUrl] as const] : [];
+      });
+    }),
+  );
+  return new Map<string, string>(batchResults.flat());
+}
 
 function normalizeTrade(trade: Trade): Trade {
   return {
@@ -32,20 +63,16 @@ function normalizeTrade(trade: Trade): Trade {
   };
 }
 
-async function withSignedImages(trades: Trade[]) {
+async function withSignedImages(
+  supabase: ServerSupabaseClient,
+  trades: Trade[],
+) {
   const normalized = trades.map(normalizeTrade);
   const paths = normalized.flatMap((trade) =>
     trade.images.map((image) => image.storage_path),
   );
   if (!paths.length) return normalized;
-  const supabase = await createClient();
-  const { data, error } = await supabase.storage
-    .from("trade-charts")
-    .createSignedUrls(paths, 3600);
-  if (error) throw error;
-  const urls = new Map(
-    data?.map((item, index) => [paths[index], item.signedUrl]),
-  );
+  const urls = await createSignedUrlMap(supabase, "trade-charts", paths);
   return normalized.map((trade) => ({
     ...trade,
     images: trade.images.map((image) => ({
@@ -75,7 +102,7 @@ export async function getTrades(): Promise<Trade[]> {
     .order("trade_date", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return withSignedImages((data ?? []) as unknown as Trade[]);
+  return withSignedImages(supabase, (data ?? []) as unknown as Trade[]);
 }
 
 export async function getTradesByIds(ids: string[]): Promise<Trade[]> {
@@ -87,7 +114,10 @@ export async function getTradesByIds(ids: string[]): Promise<Trade[]> {
     .or(RECORDED_TRADE_FILTER)
     .in("id", ids);
   if (error) throw error;
-  const trades = await withSignedImages((data ?? []) as unknown as Trade[]);
+  const trades = await withSignedImages(
+    supabase,
+    (data ?? []) as unknown as Trade[],
+  );
   const positions = new Map(ids.map((id, index) => [id, index]));
   return trades.toSorted(
     (a, b) => (positions.get(a.id) ?? 0) - (positions.get(b.id) ?? 0),
@@ -108,7 +138,7 @@ export async function getTradesInDateRange(
     .order("trade_date", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return withSignedImages((data ?? []) as unknown as Trade[]);
+  return withSignedImages(supabase, (data ?? []) as unknown as Trade[]);
 }
 
 export async function getMobileProfileTrades(): Promise<Trade[]> {
@@ -131,15 +161,7 @@ export async function getMobileProfileTrades(): Promise<Trade[]> {
       firstImageByTrade.set(image.trade_id, image);
   const images = [...firstImageByTrade.values()];
   const paths = images.map((image) => image.storage_path);
-  const urls = new Map<string, string>();
-  if (paths.length) {
-    const { data, error } = await supabase.storage
-      .from("trade-charts")
-      .createSignedUrls(paths, 3600);
-    if (error) throw error;
-    for (const [index, item] of (data ?? []).entries())
-      if (item.signedUrl) urls.set(paths[index], item.signedUrl);
-  }
+  const urls = await createSignedUrlMap(supabase, "trade-charts", paths);
 
   return (tradesResult.data ?? []).map((row) => {
     const trade = row as unknown as Trade;
@@ -178,7 +200,7 @@ export async function getTrade(id: string): Promise<Trade | null> {
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  return (await withSignedImages([data as unknown as Trade]))[0];
+  return (await withSignedImages(supabase, [data as unknown as Trade]))[0];
 }
 
 function normalizePlaybookChapter(chapter: PlaybookChapter): PlaybookChapter {
@@ -195,7 +217,10 @@ function normalizePlaybookChapter(chapter: PlaybookChapter): PlaybookChapter {
   };
 }
 
-async function withSignedPlaybookMedia(chapters: PlaybookChapter[]) {
+async function withSignedPlaybookMedia(
+  supabase: ServerSupabaseClient,
+  chapters: PlaybookChapter[],
+) {
   const normalized = chapters.map(normalizePlaybookChapter);
   const paths = [
     ...new Set(
@@ -208,14 +233,7 @@ async function withSignedPlaybookMedia(chapters: PlaybookChapter[]) {
     ),
   ];
   if (!paths.length) return normalized;
-  const supabase = await createClient();
-  const { data, error } = await supabase.storage
-    .from("playbook-media")
-    .createSignedUrls(paths, 3600);
-  if (error) throw error;
-  const urls = new Map(
-    data?.map((item, index) => [paths[index], item.signedUrl]),
-  );
+  const urls = await createSignedUrlMap(supabase, "playbook-media", paths);
   return normalized.map((chapter) => {
     const firstCourseSlide = chapter.sections
       .find((section) => section.kind === "course")
@@ -247,7 +265,10 @@ export async function getPlaybookChapters(): Promise<PlaybookChapter[]> {
     .order("position")
     .order("created_at");
   if (error) throw error;
-  return withSignedPlaybookMedia((data ?? []) as unknown as PlaybookChapter[]);
+  return withSignedPlaybookMedia(
+    supabase,
+    (data ?? []) as unknown as PlaybookChapter[],
+  );
 }
 
 export async function getPlaybookChapter(
@@ -262,7 +283,9 @@ export async function getPlaybookChapter(
   if (error) throw error;
   if (!data) return null;
   return (
-    await withSignedPlaybookMedia([data as unknown as PlaybookChapter])
+    await withSignedPlaybookMedia(supabase, [
+      data as unknown as PlaybookChapter,
+    ])
   )[0];
 }
 

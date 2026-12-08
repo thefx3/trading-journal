@@ -1,9 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import type { JournalMode } from "@/types/database";
-
-export type MobileMode = JournalMode | "all";
+import type { MobileMode } from "@/lib/trading/mobile";
 
 const MODES: { value: MobileMode; label: string; active: string }[] = [
   { value: "live", label: "Live", active: "text-live" },

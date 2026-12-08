@@ -64,6 +64,7 @@ export function FeedImageGallery({
 
   useEffect(() => {
     if (!open) return;
+    const previousOverflow = document.body.style.overflow;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
       if (event.key === "ArrowLeft")
@@ -80,7 +81,7 @@ export function FeedImageGallery({
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [images.length, modalPageSize, open]);
 

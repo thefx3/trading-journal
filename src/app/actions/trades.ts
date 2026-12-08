@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { currentDateInTimezone } from "@/lib/trading/date";
 import {
   existingImageMetaSchema,
   imageMetaSchema,
@@ -36,17 +37,7 @@ export async function saveTrade(
   const existingFiles = formData
     .getAll("existingCharts")
     .filter((v): v is File => v instanceof File && v.size > 0);
-  const todayParts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: input.timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date())
-      .map((part) => [part.type, part.value]),
-  );
-  const today = `${todayParts.year}-${todayParts.month}-${todayParts.day}`;
+  const today = currentDateInTimezone(input.timezone);
   if (input.tradeDate > today)
     return {
       error: "Trades cannot be recorded for a future date.",

@@ -1,17 +1,15 @@
 "use client";
 
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, format, parseISO, startOfWeek } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { loadOlderMobileFeed } from "@/app/actions/mobile-feed";
-import { MobileModeTabs, type MobileMode } from "./mode-tabs";
+import { MobileModeTabs } from "./mode-tabs";
 import { MobileTradeCard } from "./trade-card";
+import { useMobileMode } from "./use-mobile-mode";
 import { RValue } from "@/components/trades/result";
+import { mobileModeHref, type MobileMode } from "@/lib/trading/mobile";
 import type { Trade } from "@/types/database";
-
-function modeHref(pathname: string, mode: MobileMode) {
-  return mode === "live" ? pathname : `${pathname}?mode=${mode}`;
-}
 
 function mergeTrades(current: Trade[], incoming: Trade[]) {
   const byId = new Map(current.map((trade) => [trade.id, trade]));
@@ -36,7 +34,7 @@ export function MobileHomeFeed({
   initialHasMore: boolean;
   initialMode: MobileMode;
 }) {
-  const [mode, setMode] = useState(initialMode);
+  const [mode, changeMode] = useMobileMode(initialMode);
   const [trades, setTrades] = useState(initialTrades);
   const [oldestWeekStart, setOldestWeekStart] = useState(
     initialOldestWeekStart,
@@ -65,6 +63,19 @@ export function MobileHomeFeed({
     }
     return result;
   }, [currentWeekStart, oldestWeekStart]);
+  const tradesByWeek = useMemo(() => {
+    const grouped = new Map<string, Trade[]>();
+    for (const trade of visibleTrades) {
+      const key = format(
+        startOfWeek(parseISO(trade.trade_date), { weekStartsOn: 1 }),
+        "yyyy-MM-dd",
+      );
+      const week = grouped.get(key);
+      if (week) week.push(trade);
+      else grouped.set(key, [trade]);
+    }
+    return grouped;
+  }, [visibleTrades]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -103,14 +114,6 @@ export function MobileHomeFeed({
     return () => observer.disconnect();
   }, [hasMore, oldestWeekStart, retryToken]);
 
-  function changeMode(nextMode: MobileMode) {
-    setMode(nextMode);
-    const url = new URL(window.location.href);
-    if (nextMode === "live") url.searchParams.delete("mode");
-    else url.searchParams.set("mode", nextMode);
-    window.history.replaceState(null, "", url);
-  }
-
   return (
     <div className="-mx-3 sm:mx-auto sm:max-w-2xl">
       <div className="sticky top-14 z-20 border-b border-border/70 bg-background/92 px-3 py-2.5 backdrop-blur-xl sm:rounded-b-xl sm:border-x">
@@ -119,10 +122,7 @@ export function MobileHomeFeed({
       <div className="grid gap-8 pb-4 pt-4 sm:px-0">
         {weekStarts.map((weekStart, weekIndex) => {
           const weekEnd = format(addDays(parseISO(weekStart), 6), "yyyy-MM-dd");
-          const weekTrades = visibleTrades.filter(
-            (trade) =>
-              trade.trade_date >= weekStart && trade.trade_date <= weekEnd,
-          );
+          const weekTrades = tradesByWeek.get(weekStart) ?? [];
           if (weekIndex > 0 && !weekTrades.length) return null;
           const weekR = weekTrades.reduce(
             (sum, trade) => sum + Number(trade.realized_r ?? 0),
@@ -168,7 +168,7 @@ export function MobileHomeFeed({
                           <MobileTradeCard
                             key={trade.id}
                             trade={trade}
-                            href={modeHref(`/journal/${date}`, mode)}
+                            href={mobileModeHref(`/journal/${date}`, mode)}
                             footerLabel={`View the day · ${dayTrades.length} trade${dayTrades.length === 1 ? "" : "s"}`}
                           />
                         ))}
@@ -220,7 +220,7 @@ function LinkDayHeader({
 }) {
   return (
     <Link
-      href={modeHref(`/journal/${date}`, mode)}
+      href={mobileModeHref(`/journal/${date}`, mode)}
       className="mb-2 flex items-center justify-between px-3 text-xs"
     >
       <strong>{format(parseISO(date), "EEEE d MMMM")}</strong>

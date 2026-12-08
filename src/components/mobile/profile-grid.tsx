@@ -10,16 +10,14 @@ import {
 } from "date-fns";
 import { Settings } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { MobileModeTabs, type MobileMode } from "./mode-tabs";
+import { useMemo } from "react";
+import { MobileModeTabs } from "./mode-tabs";
+import { useMobileMode } from "./use-mobile-mode";
 import { RValue } from "@/components/trades/result";
 import { TradeChartImage } from "@/components/trades/trade-chart-image";
+import { mobileModeHref, type MobileMode } from "@/lib/trading/mobile";
 import { cn } from "@/lib/utils";
 import type { Trade } from "@/types/database";
-
-function hrefForDay(date: string, mode: MobileMode) {
-  return mode === "live" ? `/journal/${date}` : `/journal/${date}?mode=${mode}`;
-}
 
 export function MobileProfileGrid({
   trades,
@@ -30,19 +28,22 @@ export function MobileProfileGrid({
   todayKey: string;
   initialMode: MobileMode;
 }) {
-  const [mode, setMode] = useState(initialMode);
+  const [mode, changeMode] = useMobileMode(initialMode);
   const model = useMemo(() => {
     const visible =
       mode === "all"
         ? trades
         : trades.filter((trade) => trade.journal_mode === mode);
     const grouped = new Map<string, Trade[]>();
+    let earliest = todayKey;
+    let totalR = 0;
     for (const trade of visible) {
+      if (trade.trade_date < earliest) earliest = trade.trade_date;
+      totalR += Number(trade.realized_r ?? 0);
       const day = grouped.get(trade.trade_date);
       if (day) day.push(trade);
       else grouped.set(trade.trade_date, [trade]);
     }
-    const earliest = visible.at(-1)?.trade_date ?? todayKey;
     const months: { key: string; days: string[] }[] = [];
     let cursor = startOfMonth(parseISO(todayKey));
     const earliestMonth = format(
@@ -63,21 +64,9 @@ export function MobileProfileGrid({
       });
       cursor = subMonths(cursor, 1);
     }
-    return { visible, grouped, months };
+    return { visible, grouped, months, totalR };
   }, [mode, todayKey, trades]);
-  const totalR = model.visible.reduce(
-    (sum, trade) => sum + Number(trade.realized_r ?? 0),
-    0,
-  );
   const tradedDays = model.grouped.size;
-
-  function changeMode(nextMode: MobileMode) {
-    setMode(nextMode);
-    const url = new URL(window.location.href);
-    if (nextMode === "live") url.searchParams.delete("mode");
-    else url.searchParams.set("mode", nextMode);
-    window.history.replaceState(null, "", url);
-  }
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -93,7 +82,7 @@ export function MobileProfileGrid({
       <MobileModeTabs value={mode} onChange={changeMode} />
       <div className="my-5 grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface py-3 text-center">
         <div>
-          <RValue value={totalR} className="text-base font-semibold" />
+          <RValue value={model.totalR} className="text-base font-semibold" />
           <p className="mt-1 text-[10px] uppercase tracking-wide text-muted">
             R total
           </p>
@@ -175,7 +164,7 @@ export function MobileProfileGrid({
                 return dayTrades.length ? (
                   <Link
                     key={date}
-                    href={hrefForDay(date, mode)}
+                    href={mobileModeHref(`/journal/${date}`, mode)}
                     aria-label={`${format(parseISO(date), "d MMMM yyyy")}, ${dayTrades.length} trades`}
                     className="relative aspect-square min-w-0 overflow-hidden bg-chart-frame"
                   >

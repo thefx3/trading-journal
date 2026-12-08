@@ -1,4 +1,4 @@
-import { format, parseISO } from "date-fns";
+import { format, isValid, parseISO } from "date-fns";
 import { notFound } from "next/navigation";
 import {
   ModeComparisonColumn,
@@ -6,20 +6,23 @@ import {
 } from "@/components/journal/mode-comparison";
 import { PageHeader } from "@/components/layout/page-header";
 import { MobileDayFeed } from "@/components/mobile/day-feed";
-import type { MobileMode } from "@/components/mobile/mode-tabs";
 import {
   getJournalPreferences,
   getTradesInDateRange,
 } from "@/lib/supabase/queries";
+import { parseMobileMode } from "@/lib/trading/mobile";
 
 const MODES: ComparisonMode[] = ["live", "study", "practice"];
+
+function isComparisonMode(value: string | undefined): value is ComparisonMode {
+  return MODES.some((mode) => mode === value);
+}
+
 function comparisonMode(
   value: string | undefined,
   fallback: ComparisonMode,
 ): ComparisonMode {
-  return MODES.includes(value as ComparisonMode)
-    ? (value as ComparisonMode)
-    : fallback;
+  return isComparisonMode(value) ? value : fallback;
 }
 
 export default async function DayPage({
@@ -30,7 +33,8 @@ export default async function DayPage({
   searchParams: Promise<{ left?: string; right?: string; mode?: string }>;
 }) {
   const [{ date }, query] = await Promise.all([params, searchParams]);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
+  const parsedDate = parseISO(date);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isValid(parsedDate)) notFound();
   const left = comparisonMode(query.left, "live");
   const requestedRight = comparisonMode(query.right, "study");
   const right =
@@ -48,18 +52,12 @@ export default async function DayPage({
         <MobileDayFeed
           date={date}
           trades={trades}
-          initialMode={
-            (query.mode === "study" ||
-            query.mode === "practice" ||
-            query.mode === "all"
-              ? query.mode
-              : "live") as MobileMode
-          }
+          initialMode={parseMobileMode(query.mode)}
         />
       </div>
       <div className="hidden lg:block">
         <PageHeader
-          title={format(parseISO(date), "d MMMM yyyy")}
+          title={format(parsedDate, "d MMMM yyyy")}
           description="Compare your execution with your reconstructed market read."
         />
         <div className="grid items-start gap-6 xl:grid-cols-2">

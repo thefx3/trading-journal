@@ -1,23 +1,10 @@
 import { MobileProfileGrid } from "@/components/mobile/profile-grid";
-import type { MobileMode } from "@/components/mobile/mode-tabs";
 import {
   getJournalPreferences,
   getMobileProfileTrades,
 } from "@/lib/supabase/queries";
-
-function currentDateIn(timezone: string) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date())
-      .map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
+import { currentDateInTimezone } from "@/lib/trading/date";
+import { parseMobileMode } from "@/lib/trading/mobile";
 
 export default async function ProfilePage({
   searchParams,
@@ -29,18 +16,11 @@ export default async function ProfilePage({
     getMobileProfileTrades(),
     getJournalPreferences(),
   ]);
-  const initialMode = (
-    params.mode === "study" ||
-    params.mode === "practice" ||
-    params.mode === "all"
-      ? params.mode
-      : "live"
-  ) as MobileMode;
   return (
     <MobileProfileGrid
       trades={trades}
-      todayKey={currentDateIn(preferences.timezone)}
-      initialMode={initialMode}
+      todayKey={currentDateInTimezone(preferences.timezone)}
+      initialMode={parseMobileMode(params.mode)}
     />
   );
 }

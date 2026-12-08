@@ -54,13 +54,7 @@ function Brand() {
     </Link>
   );
 }
-function Navigation({
-  pathname,
-  onNavigate,
-}: {
-  pathname: string;
-  onNavigate?: () => void;
-}) {
+function Navigation({ pathname }: { pathname: string }) {
   return (
     <nav className="grid gap-1.5">
       {links.map(({ href, label, icon: Icon, soon }) => {
@@ -69,7 +63,6 @@ function Navigation({
           <Link
             key={href}
             href={soon ? "#" : href}
-            onClick={soon ? undefined : onNavigate}
             aria-current={active ? "page" : undefined}
             aria-disabled={soon}
             prefetch={!soon}
