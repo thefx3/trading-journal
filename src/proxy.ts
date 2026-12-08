@@ -26,6 +26,7 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/journal") ||
     request.nextUrl.pathname.startsWith("/trades") ||
     request.nextUrl.pathname.startsWith("/playbook") ||
+    request.nextUrl.pathname.startsWith("/profile") ||
     request.nextUrl.pathname.startsWith("/settings");
   if (!user && isProtected)
     return NextResponse.redirect(new URL("/login", request.url));

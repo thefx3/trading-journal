@@ -35,7 +35,7 @@ export default async function AppLayout({
     <ThemeProvider initialTheme={preferences.theme}>
       <div className="min-h-screen bg-background">
         <AppSidebar email={user.email} />
-        <main className="min-h-screen min-w-0 px-3 pb-8 pt-20 sm:px-5 lg:ml-60 lg:px-7 lg:py-8 2xl:px-10">
+        <main className="min-h-screen min-w-0 px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-16 sm:px-5 lg:ml-60 lg:px-7 lg:py-8 2xl:px-10">
           {children}
         </main>
       </div>

@@ -1,18 +1,17 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import {
   BarChart3,
   BookOpen,
   CalendarDays,
+  Home,
   Library,
   List,
   LogOut,
-  Menu,
   Plus,
   Settings,
-  X,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
@@ -45,14 +44,9 @@ function SoonBadge() {
     </span>
   );
 }
-function Brand({ onNavigate }: { onNavigate?: () => void }) {
+function Brand() {
   return (
-    <Link
-      href="/journal"
-      prefetch
-      onClick={onNavigate}
-      className="group flex items-center gap-3"
-    >
+    <Link href="/journal" prefetch className="group flex items-center gap-3">
       <span className="grid h-9 w-9 place-items-center rounded-[0.7rem] border border-primary/20 bg-gradient-to-br from-primary/20 to-primary/5 font-mono text-base font-bold text-primary shadow-[0_10px_25px_-16px_var(--primary)] transition group-hover:border-primary/35">
         R
       </span>
@@ -100,14 +94,6 @@ function Navigation({
 
 export function AppSidebar({ email }: { email?: string }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [open]);
   return (
     <>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-primary/10 bg-gradient-to-b from-primary/[0.045] via-background to-background p-4 lg:flex lg:flex-col">
@@ -123,39 +109,62 @@ export function AppSidebar({ email }: { email?: string }) {
         <Navigation pathname={pathname} />
         <Account email={email} />
       </aside>
-      <header className="fixed inset-x-0 top-0 z-50 flex h-16 items-center justify-between border-b border-primary/10 bg-background/88 px-4 backdrop-blur-xl lg:hidden">
-        <Brand onNavigate={close} />
-        <button
-          type="button"
-          aria-label={open ? "Close navigation" : "Open navigation"}
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-          className="control-square cursor-pointer"
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+      <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center border-b border-primary/10 bg-background/88 px-4 backdrop-blur-xl lg:hidden">
+        <Brand />
       </header>
-      {open ? (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button
-            type="button"
-            aria-label="Close navigation"
-            className="absolute inset-0 cursor-default bg-black/45 backdrop-blur-[2px]"
-            onClick={close}
-          />
-          <aside className="absolute inset-y-0 right-0 flex w-[min(86vw,22rem)] flex-col border-l border-primary/10 bg-gradient-to-b from-primary/[0.045] via-background to-background p-5 pt-20 shadow-2xl">
-            <Button asChild variant="primary" className="mb-6 w-full">
-              <Link href="/trades/new" prefetch onClick={close}>
-                <Plus className="h-5 w-5" />
-                Add a trade
-              </Link>
-            </Button>
-            <Navigation pathname={pathname} onNavigate={close} />
-            <Account email={email} />
-          </aside>
-        </div>
-      ) : null}
+      <MobileNavigation pathname={pathname} />
     </>
+  );
+}
+
+const mobileLinks: (NavigationItem & { primary?: boolean })[] = [
+  { href: "/journal", label: "Home", icon: Home },
+  { href: "/trades/new", label: "Add", icon: Plus, primary: true },
+  { href: "/playbook", label: "Playbook", icon: Library },
+  { href: "/profile", label: "Profile", icon: UserRound },
+];
+
+function MobileNavigation({ pathname }: { pathname: string }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-primary/10 bg-background/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+      <nav
+        aria-label="Mobile navigation"
+        className="mx-auto grid h-16 max-w-lg grid-cols-4"
+      >
+        {mobileLinks.map(({ href, label, icon: Icon, primary }) => {
+          const active =
+            href === "/journal"
+              ? pathname.startsWith("/journal")
+              : href === "/trades/new"
+                ? pathname === href
+                : pathname.startsWith(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              prefetch
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-w-0 flex-col items-center justify-center gap-1 text-[10px] font-medium text-muted transition",
+                active && "text-primary",
+              )}
+            >
+              <span
+                className={cn(
+                  "grid h-8 w-10 place-items-center rounded-xl",
+                  active && !primary && "bg-primary/10",
+                  primary &&
+                    "h-11 w-11 -translate-y-1 rounded-full border border-primary bg-primary text-white shadow-[0_8px_24px_-10px_var(--primary)]",
+                )}
+              >
+                <Icon className={cn("h-5 w-5", primary && "h-6 w-6")} />
+              </span>
+              <span className={cn(primary && "-mt-1")}>{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
 function Account({ email }: { email?: string }) {

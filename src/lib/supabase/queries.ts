@@ -4,7 +4,12 @@ import {
   compareTimeframesDescending,
   normalizeJournalMode,
 } from "@/lib/trading/config";
-import type { Instrument, PlaybookChapter, Trade } from "@/types/database";
+import type {
+  Instrument,
+  PlaybookChapter,
+  Trade,
+  TradeImage,
+} from "@/types/database";
 import { cache } from "react";
 
 const TRADE_SELECT =
@@ -87,6 +92,66 @@ export async function getTradesByIds(ids: string[]): Promise<Trade[]> {
   return trades.toSorted(
     (a, b) => (positions.get(a.id) ?? 0) - (positions.get(b.id) ?? 0),
   );
+}
+
+export async function getTradesInDateRange(
+  startDate: string,
+  endDate: string,
+): Promise<Trade[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("trades")
+    .select(TRADE_SELECT)
+    .or(RECORDED_TRADE_FILTER)
+    .gte("trade_date", startDate)
+    .lte("trade_date", endDate)
+    .order("trade_date", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return withSignedImages((data ?? []) as unknown as Trade[]);
+}
+
+export async function getMobileProfileTrades(): Promise<Trade[]> {
+  const supabase = await createClient();
+  const [tradesResult, imagesResult] = await Promise.all([
+    supabase
+      .from("trades")
+      .select("*, instrument:instruments(*), study_entries:study_entries(*)")
+      .or(RECORDED_TRADE_FILTER)
+      .order("trade_date", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase.from("trade_images").select("*").order("position"),
+  ]);
+  if (tradesResult.error) throw tradesResult.error;
+  if (imagesResult.error) throw imagesResult.error;
+
+  const firstImageByTrade = new Map<string, TradeImage>();
+  for (const image of (imagesResult.data ?? []) as unknown as TradeImage[])
+    if (!firstImageByTrade.has(image.trade_id))
+      firstImageByTrade.set(image.trade_id, image);
+  const images = [...firstImageByTrade.values()];
+  const paths = images.map((image) => image.storage_path);
+  const urls = new Map<string, string>();
+  if (paths.length) {
+    const { data, error } = await supabase.storage
+      .from("trade-charts")
+      .createSignedUrls(paths, 3600);
+    if (error) throw error;
+    for (const [index, item] of (data ?? []).entries())
+      if (item.signedUrl) urls.set(paths[index], item.signedUrl);
+  }
+
+  return (tradesResult.data ?? []).map((row) => {
+    const trade = row as unknown as Trade;
+    const image = firstImageByTrade.get(trade.id);
+    return normalizeTrade({
+      ...trade,
+      images: image
+        ? [{ ...image, signed_url: urls.get(image.storage_path) }]
+        : [],
+      study_entries: trade.study_entries ?? [],
+    });
+  });
 }
 
 export async function getTradeSummaries(): Promise<Trade[]> {

@@ -1,6 +1,8 @@
 import { addDays, format, isValid, parseISO, startOfWeek } from "date-fns";
 import { JournalHeader } from "@/components/journal/journal-header";
 import { JournalModeView } from "@/components/journal/journal-mode-view";
+import { MobileHomeFeed } from "@/components/mobile/home-feed";
+import type { MobileMode } from "@/components/mobile/mode-tabs";
 import {
   getJournalPreferences,
   getTradeSummaries,
@@ -55,6 +57,13 @@ export default async function JournalPage({
   );
   const weekStartKey = weekDays[0]!;
   const weekEndKey = weekDays[6]!;
+  const mobileWeekStart = startOfWeek(parseISO(todayKey), { weekStartsOn: 1 });
+  const mobileWeekStartKey = format(mobileWeekStart, "yyyy-MM-dd");
+  const mobileOldestWeekStartKey = format(
+    addDays(mobileWeekStart, -7),
+    "yyyy-MM-dd",
+  );
+  const mobileWeekEndKey = format(addDays(mobileWeekStart, 6), "yyyy-MM-dd");
   const query = new URLSearchParams(
     Object.entries(params).filter((entry): entry is [string, string] =>
       Boolean(entry[1]),
@@ -77,8 +86,22 @@ export default async function JournalPage({
     (trade) =>
       trade.trade_date >= weekStartKey && trade.trade_date <= weekEndKey,
   );
-  const weekTrades = await getTradesByIds(
-    weekSummaries.map((trade) => trade.id),
+  const mobileSummaries = allTrades.filter(
+    (trade) =>
+      trade.trade_date >= mobileOldestWeekStartKey &&
+      trade.trade_date <= mobileWeekEndKey,
+  );
+  const hydratedTrades = await getTradesByIds([
+    ...new Set([
+      ...weekSummaries.map((trade) => trade.id),
+      ...mobileSummaries.map((trade) => trade.id),
+    ]),
+  ]);
+  const weekIds = new Set(weekSummaries.map((trade) => trade.id));
+  const mobileIds = new Set(mobileSummaries.map((trade) => trade.id));
+  const weekTrades = hydratedTrades.filter((trade) => weekIds.has(trade.id));
+  const mobileTrades = hydratedTrades.filter((trade) =>
+    mobileIds.has(trade.id),
   );
   const instruments = [
     ...new Set(allTrades.map((trade) => trade.instrument.symbol)),
@@ -103,20 +126,39 @@ export default async function JournalPage({
 
   return (
     <>
-      <JournalHeader preferences={preferences} />
-      <JournalModeView
-        key={format(selectedDate, "yyyy-MM-dd")}
-        initialMode={activeMode}
-        selectedDate={format(selectedDate, "yyyy-MM-dd")}
-        hasExplicitDate={Boolean(params.date)}
-        queryString={query.toString()}
-        weekDays={weekDays}
-        weekTrades={weekTrades}
-        dayMetricsByDate={dayMetricsByDate}
-        weeklyMetrics={weeklyMetrics}
-        instruments={instruments}
-        todayKey={todayKey}
-      />
+      <div className="lg:hidden">
+        <MobileHomeFeed
+          initialTrades={mobileTrades}
+          currentWeekStart={mobileWeekStartKey}
+          initialOldestWeekStart={mobileOldestWeekStartKey}
+          initialHasMore={allTrades.some(
+            (trade) => trade.trade_date < mobileOldestWeekStartKey,
+          )}
+          initialMode={
+            (params.mode === "study" ||
+            params.mode === "practice" ||
+            params.mode === "all"
+              ? params.mode
+              : "live") as MobileMode
+          }
+        />
+      </div>
+      <div className="hidden lg:block">
+        <JournalHeader preferences={preferences} />
+        <JournalModeView
+          key={format(selectedDate, "yyyy-MM-dd")}
+          initialMode={activeMode}
+          selectedDate={format(selectedDate, "yyyy-MM-dd")}
+          hasExplicitDate={Boolean(params.date)}
+          queryString={query.toString()}
+          weekDays={weekDays}
+          weekTrades={weekTrades}
+          dayMetricsByDate={dayMetricsByDate}
+          weeklyMetrics={weeklyMetrics}
+          instruments={instruments}
+          todayKey={todayKey}
+        />
+      </div>
     </>
   );
 }

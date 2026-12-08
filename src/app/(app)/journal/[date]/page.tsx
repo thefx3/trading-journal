@@ -5,7 +5,12 @@ import {
   type ComparisonMode,
 } from "@/components/journal/mode-comparison";
 import { PageHeader } from "@/components/layout/page-header";
-import { getJournalPreferences, getTrades } from "@/lib/supabase/queries";
+import { MobileDayFeed } from "@/components/mobile/day-feed";
+import type { MobileMode } from "@/components/mobile/mode-tabs";
+import {
+  getJournalPreferences,
+  getTradesInDateRange,
+} from "@/lib/supabase/queries";
 
 const MODES: ComparisonMode[] = ["live", "study", "practice"];
 function comparisonMode(
@@ -22,7 +27,7 @@ export default async function DayPage({
   searchParams,
 }: {
   params: Promise<{ date: string }>;
-  searchParams: Promise<{ left?: string; right?: string }>;
+  searchParams: Promise<{ left?: string; right?: string; mode?: string }>;
 }) {
   const [{ date }, query] = await Promise.all([params, searchParams]);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
@@ -33,33 +38,48 @@ export default async function DayPage({
       ? MODES.find((mode) => mode !== left)!
       : requestedRight;
   const [allTrades, preferences] = await Promise.all([
-    getTrades(),
+    getTradesInDateRange(date, date),
     getJournalPreferences(),
   ]);
-  const trades = allTrades.filter((trade) => trade.trade_date === date);
+  const trades = allTrades;
   return (
     <>
-      <PageHeader
-        title={format(parseISO(date), "d MMMM yyyy")}
-        description="Compare your execution with your reconstructed market read."
-      />
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <ModeComparisonColumn
-          side="left"
-          mode={left}
-          otherMode={right}
+      <div className="lg:hidden">
+        <MobileDayFeed
           date={date}
           trades={trades}
-          timezone={preferences.timezone}
+          initialMode={
+            (query.mode === "study" ||
+            query.mode === "practice" ||
+            query.mode === "all"
+              ? query.mode
+              : "live") as MobileMode
+          }
         />
-        <ModeComparisonColumn
-          side="right"
-          mode={right}
-          otherMode={left}
-          date={date}
-          trades={trades}
-          timezone={preferences.timezone}
+      </div>
+      <div className="hidden lg:block">
+        <PageHeader
+          title={format(parseISO(date), "d MMMM yyyy")}
+          description="Compare your execution with your reconstructed market read."
         />
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <ModeComparisonColumn
+            side="left"
+            mode={left}
+            otherMode={right}
+            date={date}
+            trades={trades}
+            timezone={preferences.timezone}
+          />
+          <ModeComparisonColumn
+            side="right"
+            mode={right}
+            otherMode={left}
+            date={date}
+            trades={trades}
+            timezone={preferences.timezone}
+          />
+        </div>
       </div>
     </>
   );
