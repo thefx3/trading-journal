@@ -110,9 +110,9 @@ export function AppSidebar({ email }: { email?: string }) {
   );
 }
 
-const mobileLinks: (NavigationItem & { primary?: boolean })[] = [
+const mobileLinks: NavigationItem[] = [
   { href: "/journal", label: "Home", icon: Home },
-  { href: "/trades/new", label: "Add", icon: Plus, primary: true },
+  { href: "/trades/new", label: "Add", icon: Plus },
   { href: "/playbook", label: "Playbook", icon: Library },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];
@@ -124,7 +124,7 @@ function MobileNavigation({ pathname }: { pathname: string }) {
         aria-label="Mobile navigation"
         className="mx-auto grid h-16 max-w-lg grid-cols-4"
       >
-        {mobileLinks.map(({ href, label, icon: Icon, primary }) => {
+        {mobileLinks.map(({ href, label, icon: Icon }) => {
           const active =
             href === "/journal"
               ? pathname.startsWith("/journal")
@@ -138,21 +138,19 @@ function MobileNavigation({ pathname }: { pathname: string }) {
               prefetch
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-w-0 flex-col items-center justify-center gap-1 text-[10px] font-medium text-muted transition",
+                "flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted transition",
                 active && "text-primary",
               )}
             >
               <span
                 className={cn(
-                  "grid h-8 w-10 place-items-center rounded-xl",
-                  active && !primary && "bg-primary/10",
-                  primary &&
-                    "h-11 w-11 -translate-y-1 rounded-full border border-primary bg-primary text-white shadow-[0_8px_24px_-10px_var(--primary)]",
+                  "grid h-9 w-12 place-items-center rounded-xl transition",
+                  active && "bg-primary/10",
                 )}
               >
-                <Icon className={cn("h-5 w-5", primary && "h-6 w-6")} />
+                <Icon className="h-5 w-5" />
               </span>
-              <span className={cn(primary && "-mt-1")}>{label}</span>
+              <span>{label}</span>
             </Link>
           );
         })}

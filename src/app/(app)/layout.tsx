@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { ThemeProvider } from "@/components/theme/theme-provider";
-import { createClient } from "@/lib/supabase/server";
-import { getJournalPreferences } from "@/lib/supabase/queries";
+import { getCurrentUser, getJournalPreferences } from "@/lib/supabase/queries";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 export default async function AppLayout({
   children,
@@ -23,13 +22,10 @@ export default async function AppLayout({
         </div>
       </main>
     );
-  const supabase = await createClient();
-  const [
-    {
-      data: { user },
-    },
-    preferences,
-  ] = await Promise.all([supabase.auth.getUser(), getJournalPreferences()]);
+  const [user, preferences] = await Promise.all([
+    getCurrentUser(),
+    getJournalPreferences(),
+  ]);
   if (!user) redirect("/login");
   return (
     <ThemeProvider initialTheme={preferences.theme}>

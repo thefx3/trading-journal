@@ -18,6 +18,14 @@ const RECORDED_TRADE_FILTER = "trade_status.eq.taken,trade_status.is.null";
 const SIGNED_URL_BATCH_SIZE = 100;
 type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
+export const getCurrentUser = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user;
+});
+
 async function createSignedUrlMap(
   supabase: ServerSupabaseClient,
   bucket: "trade-charts" | "playbook-media",

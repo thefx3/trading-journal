@@ -23,10 +23,12 @@ export function MobileProfileGrid({
   trades,
   todayKey,
   initialMode,
+  email,
 }: {
   trades: Trade[];
   todayKey: string;
   initialMode: MobileMode;
+  email?: string;
 }) {
   const [mode, changeMode] = useMobileMode(initialMode);
   const model = useMemo(() => {
@@ -37,9 +39,12 @@ export function MobileProfileGrid({
     const grouped = new Map<string, Trade[]>();
     let earliest = todayKey;
     let totalR = 0;
+    let wins = 0;
     for (const trade of visible) {
       if (trade.trade_date < earliest) earliest = trade.trade_date;
-      totalR += Number(trade.realized_r ?? 0);
+      const realizedR = Number(trade.realized_r ?? 0);
+      totalR += realizedR;
+      if (realizedR > 0) wins += 1;
       const day = grouped.get(trade.trade_date);
       if (day) day.push(trade);
       else grouped.set(trade.trade_date, [trade]);
@@ -64,23 +69,50 @@ export function MobileProfileGrid({
       });
       cursor = subMonths(cursor, 1);
     }
-    return { visible, grouped, months, totalR };
+    return {
+      visible,
+      grouped,
+      months,
+      totalR,
+      winRate: visible.length ? Math.round((wins / visible.length) * 100) : 0,
+    };
   }, [mode, todayKey, trades]);
   const tradedDays = model.grouped.size;
+  const profileInitial = email?.trim().charAt(0).toUpperCase() || "R";
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <header className="mb-4 flex items-center justify-between">
-        <div>
-          <p className="section-kicker text-primary">Trading profile</p>
-          <h1 className="mt-1 text-xl font-semibold">Your journal</h1>
+    <div className="-mx-3 overflow-x-clip sm:-mx-5 lg:mx-auto lg:max-w-3xl">
+      <header className="flex items-center justify-between px-4 pb-5 pt-2">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div
+            aria-label="Profile picture"
+            className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-border bg-surface-raised text-xl font-semibold text-primary shadow-inner"
+          >
+            {profileInitial}
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold">Trading Journal</h1>
+            <p className="mt-0.5 truncate text-xs text-muted">
+              {email ?? "Your trading profile"}
+            </p>
+          </div>
         </div>
         <Link href="/settings" aria-label="Settings" className="control-square">
           <Settings className="h-4 w-4" />
         </Link>
       </header>
-      <MobileModeTabs value={mode} onChange={changeMode} />
-      <div className="my-5 grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface py-3 text-center">
+      <div className="px-3">
+        <MobileModeTabs value={mode} onChange={changeMode} />
+      </div>
+      <div className="grid grid-cols-4 px-2 py-5 text-center">
+        <div>
+          <strong className="font-mono text-base tabular-nums">
+            {model.winRate}%
+          </strong>
+          <p className="mt-1 text-[10px] uppercase tracking-wide text-muted">
+            Win rate
+          </p>
+        </div>
         <div>
           <RValue value={model.totalR} className="text-base font-semibold" />
           <p className="mt-1 text-[10px] uppercase tracking-wide text-muted">
@@ -88,7 +120,7 @@ export function MobileProfileGrid({
           </p>
         </div>
         <div>
-          <strong className="font-mono text-base">
+          <strong className="font-mono text-base tabular-nums">
             {model.visible.length}
           </strong>
           <p className="mt-1 text-[10px] uppercase tracking-wide text-muted">
@@ -96,19 +128,21 @@ export function MobileProfileGrid({
           </p>
         </div>
         <div>
-          <strong className="font-mono text-base">{tradedDays}</strong>
+          <strong className="font-mono text-base tabular-nums">
+            {tradedDays}
+          </strong>
           <p className="mt-1 text-[10px] uppercase tracking-wide text-muted">
             Days
           </p>
         </div>
       </div>
-      <div className="grid gap-7">
+      <div className="grid gap-6 border-t border-border/70 pt-4">
         {model.months.map((month) => (
           <section key={month.key} style={{ contentVisibility: "auto" }}>
-            <h2 className="mb-2 text-sm font-semibold">
+            <h2 className="mb-2 px-3 text-sm font-semibold capitalize">
               {format(parseISO(`${month.key}-01`), "MMMM yyyy")}
             </h2>
-            <div className="grid grid-cols-3 gap-0.5">
+            <div className="grid grid-cols-3 gap-px bg-border/80">
               {month.days.map((date) => {
                 const dayTrades = model.grouped.get(date) ?? [];
                 const ordered = dayTrades.toSorted((a, b) =>
@@ -132,21 +166,21 @@ export function MobileProfileGrid({
                         interactive={false}
                       />
                     ) : (
-                      <div className="aspect-square bg-control/45" />
+                      <div className="aspect-square bg-surface" />
                     )}
-                    <span className="absolute left-1.5 top-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                    <span className="absolute left-1.5 top-1.5 rounded-md bg-background/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground backdrop-blur">
                       {format(parseISO(date), "d")}
                     </span>
                     {dayTrades.length ? (
                       <>
                         <span
                           className={cn(
-                            "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-1.5 pb-1.5 pt-5 text-right font-mono text-xs font-bold",
+                            "absolute bottom-1.5 right-1.5 rounded-md px-1.5 py-0.5 font-mono text-xs font-bold text-white shadow-sm",
                             dayR > 0
-                              ? "text-emerald-300"
+                              ? "bg-emerald-600"
                               : dayR < 0
-                                ? "text-red-300"
-                                : "text-white",
+                                ? "bg-red-600"
+                                : "bg-zinc-700",
                           )}
                         >
                           {dayR > 0 ? "+" : ""}
@@ -166,7 +200,7 @@ export function MobileProfileGrid({
                     key={date}
                     href={mobileModeHref(`/journal/${date}`, mode)}
                     aria-label={`${format(parseISO(date), "d MMMM yyyy")}, ${dayTrades.length} trades`}
-                    className="relative aspect-square min-w-0 overflow-hidden bg-chart-frame"
+                    className="relative aspect-square min-w-0 overflow-hidden bg-chart-frame transition-opacity active:opacity-80"
                   >
                     {content}
                   </Link>
@@ -174,7 +208,7 @@ export function MobileProfileGrid({
                   <div
                     key={date}
                     aria-label={`${format(parseISO(date), "d MMMM yyyy")}, no trades`}
-                    className="relative aspect-square min-w-0 overflow-hidden border border-background bg-control/30"
+                    className="relative aspect-square min-w-0 overflow-hidden bg-surface"
                   >
                     {content}
                   </div>

@@ -7,6 +7,7 @@ import { loadOlderMobileFeed } from "@/app/actions/mobile-feed";
 import { MobileModeTabs } from "./mode-tabs";
 import { MobileTradeCard } from "./trade-card";
 import { useMobileMode } from "./use-mobile-mode";
+import { MobileWeekTimeline } from "./week-timeline";
 import { RValue } from "@/components/trades/result";
 import { mobileModeHref, type MobileMode } from "@/lib/trading/mobile";
 import type { Trade } from "@/types/database";
@@ -44,7 +45,11 @@ export function MobileHomeFeed({
   const [error, setError] = useState<string>();
   const [retryToken, setRetryToken] = useState(0);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
+  const [activeDate, setActiveDate] = useState(
+    initialTrades[0]?.trade_date ?? currentWeekStart,
+  );
 
   const visibleTrades = useMemo(
     () =>
@@ -76,6 +81,10 @@ export function MobileHomeFeed({
     }
     return grouped;
   }, [visibleTrades]);
+  const activeWeekStart = format(
+    startOfWeek(parseISO(activeDate), { weekStartsOn: 1 }),
+    "yyyy-MM-dd",
+  );
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -114,12 +123,59 @@ export function MobileHomeFeed({
     return () => observer.disconnect();
   }, [hasMore, oldestWeekStart, retryToken]);
 
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (!feed) return;
+    const daySections = Array.from(
+      feed.querySelectorAll<HTMLElement>("[data-mobile-feed-date]"),
+    );
+    if (!daySections.length) return;
+    let frame = 0;
+    const updateActiveDate = () => {
+      frame = 0;
+      const anchor = 132;
+      const atFeedEnd =
+        window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 2;
+      const activeSection = atFeedEnd
+        ? daySections.at(-1)!
+        : (daySections.reduce<HTMLElement | undefined>((current, section) => {
+            return section.getBoundingClientRect().top <= anchor
+              ? section
+              : current;
+          }, undefined) ?? daySections[0]!);
+      const date = activeSection.dataset.mobileFeedDate;
+      if (date) setActiveDate((current) => (current === date ? current : date));
+    };
+    const scheduleUpdate = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(updateActiveDate);
+    };
+    const resizeObserver = new ResizeObserver(scheduleUpdate);
+    resizeObserver.observe(feed);
+    scheduleUpdate();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [mode, oldestWeekStart, visibleTrades.length]);
+
   return (
     <div className="-mx-3 sm:mx-auto sm:max-w-2xl">
-      <div className="sticky top-14 z-20 border-b border-border/70 bg-background/92 px-3 py-2.5 backdrop-blur-xl sm:rounded-b-xl sm:border-x">
+      <div className="px-3 pb-3 pt-1">
         <MobileModeTabs value={mode} onChange={changeMode} />
       </div>
-      <div className="grid gap-8 pb-4 pt-4 sm:px-0">
+      <div className="sticky top-14 z-20">
+        <MobileWeekTimeline
+          weekStart={activeWeekStart}
+          activeDate={activeDate}
+        />
+      </div>
+      <div ref={feedRef} className="grid gap-10 pb-4 pt-4 sm:px-0">
         {weekStarts.map((weekStart, weekIndex) => {
           const weekEnd = format(addDays(parseISO(weekStart), 6), "yyyy-MM-dd");
           const weekTrades = tradesByWeek.get(weekStart) ?? [];
@@ -135,20 +191,21 @@ export function MobileHomeFeed({
             else dayGroups.set(trade.trade_date, [trade]);
           }
           return (
-            <section key={weekStart}>
-              <header className="mb-3 flex items-end justify-between px-3">
+            <section key={weekStart} className="min-w-0">
+              <header className="mb-4 flex items-center justify-between border-y border-border/70 bg-surface-raised/55 px-4 py-4">
                 <div>
-                  <p className="section-kicker text-primary">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
                     {weekIndex === 0 ? "This week" : "Week"}
                   </p>
-                  <h2 className="mt-1 text-sm font-semibold">
+                  <h2 className="mt-1 text-sm font-medium text-secondary">
                     {format(parseISO(weekStart), "d MMM")} —{" "}
                     {format(parseISO(weekEnd), "d MMM yyyy")}
                   </h2>
                 </div>
-                <div className="text-right">
-                  <RValue value={weekR} className="text-lg font-semibold" />
-                  <p className="text-[11px] text-muted">
+                <div className="flex items-center gap-3 text-right">
+                  <RValue value={weekR} className="text-xl font-semibold" />
+                  <span className="h-7 w-px bg-border" />
+                  <p className="text-[11px] leading-4 text-muted">
                     {weekTrades.length} trade
                     {weekTrades.length === 1 ? "" : "s"}
                   </p>
@@ -156,25 +213,27 @@ export function MobileHomeFeed({
               </header>
               {weekTrades.length ? (
                 <div className="grid gap-5">
-                  {[...dayGroups.entries()].map(([date, dayTrades]) => (
-                    <div key={date}>
-                      <LinkDayHeader
-                        date={date}
-                        mode={mode}
-                        count={dayTrades.length}
-                      />
-                      <div className="grid gap-3">
-                        {dayTrades.map((trade) => (
-                          <MobileTradeCard
-                            key={trade.id}
-                            trade={trade}
-                            href={mobileModeHref(`/journal/${date}`, mode)}
-                            footerLabel={`View the day · ${dayTrades.length} trade${dayTrades.length === 1 ? "" : "s"}`}
-                          />
-                        ))}
+                  {[...dayGroups.entries()]
+                    .toSorted(([a], [b]) => b.localeCompare(a))
+                    .map(([date, dayTrades]) => (
+                      <div key={date} data-mobile-feed-date={date}>
+                        <LinkDayHeader
+                          date={date}
+                          mode={mode}
+                          count={dayTrades.length}
+                        />
+                        <div className="grid gap-3">
+                          {dayTrades.map((trade) => (
+                            <MobileTradeCard
+                              key={trade.id}
+                              trade={trade}
+                              href={mobileModeHref(`/journal/${date}`, mode)}
+                              footerLabel={`View the day · ${dayTrades.length} trade${dayTrades.length === 1 ? "" : "s"}`}
+                            />
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
               ) : (
                 <div className="mx-3 grid min-h-32 place-items-center rounded-xl border border-dashed border-border text-sm text-muted">

@@ -379,6 +379,12 @@ a.filter-chip-active:hover {
   }
 }
 
+@media (max-width: 1023px) {
+  html {
+    scrollbar-gutter: auto;
+  }
+}
+
 /* Active segmented controls that predate filter-chip-active. */
 a.bg-control-hover.text-foreground,
 button.bg-control-hover.text-foreground {

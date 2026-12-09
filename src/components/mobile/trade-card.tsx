@@ -20,18 +20,18 @@ export function MobileTradeCard({
     : "—";
   return (
     <article className="border-y border-border/70 bg-surface sm:rounded-xl sm:border">
-      <Link href={href} className="flex min-w-0 items-center gap-3 px-3 py-3.5">
+      <Link
+        href={href}
+        className="flex min-w-0 items-center gap-2.5 px-3 py-3.5"
+      >
         <JournalModeMarker mode={trade.journal_mode} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">
-            {trade.instrument.symbol}
-            <span className="mx-2 font-normal text-subtle">·</span>
-            <span className="font-normal text-secondary">{direction}</span>
-          </p>
-          <p className="mt-0.5 truncate text-xs text-muted">
-            {SESSION_LABELS[trade.session]}
-          </p>
-        </div>
+        <p className="min-w-0 flex-1 truncate text-sm">
+          <strong className="font-semibold">{trade.instrument.symbol}</strong>
+          <span className="mx-1.5 text-subtle">·</span>
+          <span className="text-secondary">{direction}</span>
+          <span className="mx-1.5 text-subtle">·</span>
+          <span className="text-muted">{SESSION_LABELS[trade.session]}</span>
+        </p>
         <RValue
           value={Number(trade.realized_r ?? 0)}
           className="shrink-0 text-xl font-semibold"

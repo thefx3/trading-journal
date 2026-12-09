@@ -1,5 +1,6 @@
 import { MobileProfileGrid } from "@/components/mobile/profile-grid";
 import {
+  getCurrentUser,
   getJournalPreferences,
   getMobileProfileTrades,
 } from "@/lib/supabase/queries";
@@ -11,16 +12,18 @@ export default async function ProfilePage({
 }: {
   searchParams: Promise<{ mode?: string }>;
 }) {
-  const [params, trades, preferences] = await Promise.all([
+  const [params, trades, preferences, user] = await Promise.all([
     searchParams,
     getMobileProfileTrades(),
     getJournalPreferences(),
+    getCurrentUser(),
   ]);
   return (
     <MobileProfileGrid
       trades={trades}
       todayKey={currentDateInTimezone(preferences.timezone)}
       initialMode={parseMobileMode(params.mode)}
+      email={user?.email}
     />
   );
 }
