@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TradeChartImage } from "@/components/trades/trade-chart-image";
 import { cn } from "@/lib/utils";
@@ -123,14 +123,6 @@ export function MobileTradeMedia({ images }: { images: TradeImage[] }) {
           onClick={() => setOpen(false)}
           className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md"
         >
-          <button
-            type="button"
-            aria-label="Close gallery"
-            onClick={() => setOpen(false)}
-            className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur transition hover:bg-white/20"
-          >
-            <X className="h-5 w-5" />
-          </button>
           <div
             ref={modalCarouselRef}
             onScroll={(event) => setActive(imageIndex(event.currentTarget))}

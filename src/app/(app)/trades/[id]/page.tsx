@@ -1,25 +1,15 @@
 import Link from "next/link";
 import { format } from "date-fns";
+import { ArrowLeft, Plus } from "lucide-react";
 import { notFound } from "next/navigation";
 import { deleteTrade } from "@/app/actions/trades";
 import { FeedImageGallery } from "@/components/journal/feed-image-gallery";
-import { PageHeader } from "@/components/layout/page-header";
 import { JournalModeMarker } from "@/components/trades/journal-mode";
 import { RValue } from "@/components/trades/result";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { SESSION_LABELS } from "@/lib/trading/config";
 import { getTrade } from "@/lib/supabase/queries";
-
-const EXECUTION_ERROR_LABELS = {
-  hesitation: "Hesitation",
-  chase: "Chase",
-  oversize: "Oversize",
-  early_entry: "Early entry",
-  late_entry: "Late entry",
-  extra_trade: "Extra trade",
-  other: "Other",
-} as const;
 
 function capitalize(value: string | null) {
   return value ? `${value[0].toUpperCase()}${value.slice(1)}` : "—";
@@ -39,59 +29,71 @@ export default async function TradePage({
   );
   return (
     <>
-      <PageHeader
-        title={titleDate}
-        description={`${SESSION_LABELS[trade.session]} · ${trade.journal_mode}`}
-        backHref="/journal"
-      />
+      <header className="mb-6 flex min-w-0 items-center gap-3 sm:mb-8">
+        <Link
+          href="/journal"
+          aria-label="Go back"
+          className="control-square shrink-0"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <h1 className="min-w-0 flex-1 truncate border-l-2 border-primary/45 pl-3.5 text-xl font-semibold tracking-[-0.025em] sm:text-2xl">
+          {titleDate}
+        </h1>
+        <Button asChild variant="primary" className="shrink-0">
+          <Link href="/trades/new" prefetch>
+            <Plus className="h-4 w-4" />
+            Add
+          </Link>
+        </Button>
+      </header>
       <Panel className="ambient-panel mb-8 overflow-hidden p-0">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-5 text-sm text-secondary">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4 sm:p-5">
           <JournalModeMarker mode={trade.journal_mode} />
-          <strong className="text-base text-foreground">
-            {trade.instrument.symbol}
-          </strong>
-          <span className="text-border">|</span>
-          <span>{capitalize(trade.direction)}</span>
-          <span className="text-border">|</span>
-          <span>{capitalize(trade.setup_validity)}</span>
-          <span className="text-border">|</span>
-          <span>{capitalize(trade.execution_quality)}</span>
-          <span className="text-border">|</span>
-          <span
-            className={
-              trade.result === "win"
-                ? "text-positive"
-                : trade.result === "loss"
-                  ? "text-negative"
-                  : "text-muted"
-            }
-          >
-            {trade.result === "be"
-              ? "BE"
-              : (trade.result?.toUpperCase() ?? "—")}
-          </span>
-          {trade.execution_error ? (
-            <>
-              <span className="text-border">|</span>
-              <span>{EXECUTION_ERROR_LABELS[trade.execution_error]}</span>
-            </>
-          ) : null}
-          <span className="text-border">|</span>
-          <span>{SESSION_LABELS[trade.session]}</span>
+          <div className="min-w-0 text-sm">
+            <p className="truncate text-secondary">
+              <strong className="font-semibold text-foreground">
+                {trade.instrument.symbol}
+              </strong>
+              <span className="mx-2 text-border">|</span>
+              {capitalize(trade.direction)}
+              <span className="mx-2 text-border">|</span>
+              {SESSION_LABELS[trade.session]}
+            </p>
+            <p className="mt-2 truncate text-muted">
+              {capitalize(trade.setup_validity)}
+              <span className="mx-2 text-border">|</span>
+              {capitalize(trade.execution_quality)}
+              <span className="mx-2 text-border">|</span>
+              <span
+                className={
+                  trade.result === "win"
+                    ? "text-positive"
+                    : trade.result === "loss"
+                      ? "text-negative"
+                      : "text-muted"
+                }
+              >
+                {trade.result === "be" ? "BE" : capitalize(trade.result)}
+              </span>
+            </p>
+          </div>
           {trade.realized_r != null ? (
             <RValue
               value={Number(trade.realized_r)}
-              className="ml-auto text-xl font-semibold"
+              className="self-center text-xl font-semibold sm:text-2xl"
             />
           ) : null}
         </div>
-        <div className="flex justify-end gap-2 border-t border-border/70 px-5 py-3">
-          <Button asChild variant="outline">
+        <div className="grid grid-cols-2 gap-2 border-t border-border/70 p-3 sm:flex sm:justify-end sm:px-5">
+          <Button asChild variant="outline" className="w-full sm:w-auto">
             <Link href={`/trades/${id}/edit`}>Edit</Link>
           </Button>
-          <form action={deleteTrade}>
+          <form action={deleteTrade} className="w-full sm:w-auto">
             <input type="hidden" name="id" value={id} />
-            <Button variant="destructive">Delete</Button>
+            <Button variant="destructive" className="w-full sm:w-auto">
+              Delete
+            </Button>
           </form>
         </div>
       </Panel>

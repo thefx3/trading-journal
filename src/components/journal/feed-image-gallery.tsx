@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { deleteTradeImage } from "@/app/actions/trades";
 import { TradeChartImage } from "@/components/trades/trade-chart-image";
@@ -197,14 +197,6 @@ export function FeedImageGallery({
           className="fixed inset-0 z-[100] flex items-center bg-background/65 px-4 py-16 backdrop-blur-md sm:px-16"
           onClick={() => setOpen(false)}
         >
-          <button
-            type="button"
-            aria-label="Close gallery"
-            onClick={() => setOpen(false)}
-            className="absolute right-4 top-4 z-20 grid h-10 w-10 cursor-pointer place-items-center rounded-md border border-border bg-background/85 text-foreground shadow-lg transition hover:bg-control-hover sm:right-8 sm:top-8"
-          >
-            <X className="h-5 w-5" />
-          </button>
           {pageStart > 0 ? (
             <button
               type="button"
