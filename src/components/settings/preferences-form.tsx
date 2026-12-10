@@ -6,9 +6,10 @@ import {
   type PreferenceState,
   type TimePreferenceValues,
 } from "@/app/actions/preferences";
-import { useTheme, type Theme } from "@/components/theme/theme-provider";
+import { useTheme } from "@/components/theme/theme-provider";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/field";
+import type { ColorPalette, Theme } from "@/lib/appearance";
 import { cn } from "@/lib/utils";
 
 const TIMEZONES = [
@@ -76,7 +77,7 @@ export function PreferencesForm({
             name="showSeconds"
             checked={showSeconds}
             onChange={(event) => setShowSeconds(event.target.checked)}
-            className="accent-blue-600"
+            className="accent-primary"
           />
           Show seconds
         </label>
@@ -104,11 +105,20 @@ export function PreferencesForm({
 }
 
 export function ThemePreferences({ embedded = false }: { embedded?: boolean }) {
-  const { theme, setTheme } = useTheme();
-  const choices: { value: Theme; label: string }[] = [
+  const { theme, palette, setTheme, setPalette, pending } = useTheme();
+  const themeChoices: { value: Theme; label: string }[] = [
     { value: "light", label: "Light" },
     { value: "dark", label: "Dark" },
     { value: "system", label: "System" },
+  ];
+  const paletteChoices: {
+    value: ColorPalette;
+    label: string;
+    swatch: string;
+  }[] = [
+    { value: "blue", label: "Blue", swatch: "bg-[#1769e0]" },
+    { value: "sage", label: "Sage", swatch: "bg-[#39745f]" },
+    { value: "amber", label: "Amber", swatch: "bg-[#a56220]" },
   ];
   return (
     <section
@@ -118,23 +128,61 @@ export function ThemePreferences({ embedded = false }: { embedded?: boolean }) {
     >
       <h2 className="font-medium">Appearance</h2>
       <p className="mb-4 mt-1 text-sm text-muted">
-        Choose how the journal looks on this device.
+        Choose the contrast and accent used throughout Risknote.
       </p>
-      <div className="grid grid-cols-3 gap-2">
-        {choices.map((choice) => (
+      <div
+        role="group"
+        className="grid grid-cols-3 gap-2"
+        aria-label="Color mode"
+      >
+        {themeChoices.map((choice) => (
           <button
             key={choice.value}
             type="button"
+            disabled={pending}
+            aria-pressed={theme === choice.value}
             onClick={() => setTheme(choice.value)}
             className={cn(
-              "control",
+              "control disabled:opacity-50",
               theme === choice.value &&
-                "border-blue-600 bg-blue-500/10 text-blue-500",
+                "border-primary bg-primary/10 font-medium text-primary",
             )}
           >
             {choice.label}
           </button>
         ))}
+      </div>
+      <div className="mt-5 border-t border-border pt-5">
+        <h3 className="text-sm font-medium">Accent palette</h3>
+        <div
+          role="group"
+          className="mt-3 grid gap-2 sm:grid-cols-3"
+          aria-label="Accent palette"
+        >
+          {paletteChoices.map((choice) => (
+            <button
+              key={choice.value}
+              type="button"
+              disabled={pending}
+              aria-pressed={palette === choice.value}
+              onClick={() => setPalette(choice.value)}
+              className={cn(
+                "flex h-11 items-center gap-2.5 rounded-md border border-border bg-control px-3 text-left text-sm text-muted transition hover:border-primary/30 hover:text-foreground disabled:opacity-50",
+                palette === choice.value &&
+                  "border-primary bg-primary/[0.07] font-medium text-foreground",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn("h-3 w-3 rounded-full", choice.swatch)}
+              />
+              {choice.label}
+              {palette === choice.value ? (
+                <Check className="ml-auto h-4 w-4 text-primary" />
+              ) : null}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );

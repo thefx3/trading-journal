@@ -2,6 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import {
+  COLOR_PALETTES,
+  THEMES,
+  type ColorPalette,
+  type Theme,
+} from "@/lib/appearance";
 
 export type TimePreferenceValues = {
   timezone: string;
@@ -53,16 +59,25 @@ export async function saveTimePreferences(
   }
 }
 
-export async function updateTheme(theme: "light" | "dark" | "system") {
+export async function updateAppearance(
+  theme?: Theme,
+  colorPalette?: ColorPalette,
+) {
+  if (!theme && !colorPalette) return { ok: false };
+  if (theme && !THEMES.includes(theme)) return { ok: false };
+  if (colorPalette && !COLOR_PALETTES.includes(colorPalette))
+    return { ok: false };
   try {
     const { supabase, user } = await authenticatedProfile();
+    const values = {
+      ...(theme ? { theme } : {}),
+      ...(colorPalette ? { color_palette: colorPalette } : {}),
+    };
     const { error } = await supabase
       .from("profiles")
-      .update({ theme })
+      .update(values)
       .eq("id", user.id);
     if (error) return { ok: false };
-    revalidatePath("/journal");
-    revalidatePath("/settings");
     return { ok: true };
   } catch {
     return { ok: false };

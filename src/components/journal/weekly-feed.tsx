@@ -165,7 +165,7 @@ export function WeeklyFeed({
                     className={cn(
                       "mt-2 block h-1 rounded-full bg-control transition-all",
                       count > 0 && "bg-primary/30",
-                      active && "bg-primary shadow-[0_0_10px_var(--primary)]",
+                      active && "bg-primary",
                     )}
                   />
                 </button>

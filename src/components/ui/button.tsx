@@ -4,14 +4,14 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const variants = cva(
-  "inline-flex h-10 items-center justify-center gap-2 rounded-[0.625rem] px-3.5 text-[13px] font-medium transition-[color,background-color,border-color,box-shadow,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 disabled:pointer-events-none disabled:opacity-45 active:translate-y-px",
+  "inline-flex h-10 items-center justify-center gap-2 rounded-md px-3.5 text-[13px] font-medium transition-[color,background-color,border-color,box-shadow,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 disabled:pointer-events-none disabled:opacity-45 active:translate-y-px",
   {
     variants: {
       variant: {
         default:
           "border border-primary/10 bg-control text-foreground shadow-sm hover:border-primary/20 hover:bg-control-hover",
         primary:
-          "border border-primary bg-primary text-white shadow-[0_10px_24px_-14px_var(--primary)] hover:border-primary/90 hover:bg-primary/90",
+          "border border-primary bg-primary text-on-primary hover:border-primary/90 hover:bg-primary/90",
         outline:
           "border border-primary/10 bg-transparent text-muted hover:border-primary/20 hover:bg-control hover:text-foreground",
         ghost: "text-muted hover:bg-primary/5 hover:text-foreground",

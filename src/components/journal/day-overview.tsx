@@ -187,9 +187,9 @@ export function CompactDatePicker({
             className={cn(
               "grid h-8 place-items-center rounded-md text-sm text-muted transition hover:bg-control-hover hover:text-foreground",
               !isSameMonth(day, month) && "opacity-30",
-              isSameDay(day, today) && "text-blue-500",
+              isSameDay(day, today) && "text-primary",
               isSameDay(day, selected) &&
-                "bg-blue-600 text-white hover:bg-blue-500 hover:text-white",
+                "bg-primary text-on-primary hover:bg-primary/90 hover:text-on-primary",
             )}
           >
             {format(day, "d")}

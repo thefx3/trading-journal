@@ -355,7 +355,7 @@ export function ImageCropEditor({
               step="0.01"
               value={zoom}
               onChange={(event) => setZoom(Number(event.target.value))}
-              className="w-40 accent-blue-500 sm:w-52"
+              className="w-40 accent-primary sm:w-52"
             />
             <span className="w-12 text-right text-xs tabular-nums text-muted">
               {Math.round(zoom * 100)}%
@@ -378,7 +378,7 @@ export function ImageCropEditor({
             </Button>
             <Button
               type="button"
-              className="border-blue-300/50 bg-blue-500/12 text-blue-700 hover:bg-blue-500/20 dark:text-blue-300"
+              className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/15"
               onClick={() => onApply(crop)}
             >
               Apply

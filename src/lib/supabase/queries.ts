@@ -11,6 +11,12 @@ import type {
   TradeImage,
 } from "@/types/database";
 import { cache } from "react";
+import {
+  normalizeColorPalette,
+  normalizeTheme,
+  type ColorPalette,
+  type Theme,
+} from "@/lib/appearance";
 
 const TRADE_SELECT =
   "*, instrument:instruments(*), images:trade_images(*), study_entries:study_entries(*)";
@@ -301,21 +307,22 @@ export type JournalPreferences = {
   timezone: string;
   timeFormat: "12h" | "24h";
   showSeconds: boolean;
-  theme: "light" | "dark" | "system";
+  theme: Theme;
+  colorPalette: ColorPalette;
 };
 export const getJournalPreferences = cache(
   async (): Promise<JournalPreferences> => {
     const supabase = await createClient();
     const { data } = await supabase
       .from("profiles")
-      .select("timezone, time_format, show_seconds, theme")
+      .select("timezone, time_format, show_seconds, theme, color_palette")
       .maybeSingle();
-    const theme = data?.theme;
     return {
       timezone: data?.timezone ?? "Europe/Paris",
       timeFormat: data?.time_format === "12h" ? "12h" : "24h",
       showSeconds: data?.show_seconds ?? true,
-      theme: theme === "light" || theme === "system" ? theme : "dark",
+      theme: normalizeTheme(data?.theme),
+      colorPalette: normalizeColorPalette(data?.color_palette),
     };
   },
 );

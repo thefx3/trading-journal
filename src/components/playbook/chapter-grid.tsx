@@ -42,7 +42,7 @@ export function ChapterGrid({ chapters }: { chapters: PlaybookChapter[] }) {
                   className="object-contain transition duration-300 group-hover:scale-[1.015]"
                 />
               ) : (
-                <div className="grid h-full place-items-center bg-gradient-to-br from-primary/10 to-transparent">
+                <div className="grid h-full place-items-center bg-primary/[0.06]">
                   <BookOpen className="h-8 w-8 text-primary/70" />
                 </div>
               )}

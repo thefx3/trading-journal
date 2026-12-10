@@ -152,7 +152,7 @@ export function TradeCalendar({
                   </Link>
                 );
               })}
-              <aside className="col-span-7 grid min-h-20 grid-cols-2 items-center gap-x-4 border-b border-border bg-gradient-to-br from-primary/[0.075] to-surface p-3 sm:grid-cols-4 lg:col-span-1 lg:block lg:min-h-28">
+              <aside className="col-span-7 grid min-h-20 grid-cols-2 items-center gap-x-4 border-b border-border bg-primary/[0.055] p-3 sm:grid-cols-4 lg:col-span-1 lg:block lg:min-h-28">
                 <strong
                   className={cn(
                     "block font-mono text-lg",

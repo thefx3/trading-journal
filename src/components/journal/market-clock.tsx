@@ -41,7 +41,7 @@ export function MarketClock({
   return (
     <div className="control hidden min-w-44 items-center justify-between gap-3 px-3 sm:flex">
       <time className="font-mono text-sm font-medium">{time}</time>
-      <span className="truncate text-xs text-blue-500">
+      <span className="truncate text-xs text-primary">
         {session} · {timezone}
       </span>
     </div>

@@ -92,7 +92,7 @@ export function TradeChartImage({
         />
       </div>
       {label ? (
-        <span className="absolute left-2.5 top-2.5 rounded-sm bg-blue-300/25 px-1.5 py-0.5 text-[15px] font-bold uppercase tracking-wide text-black backdrop-blur-[3px] [text-shadow:0_1px_2px_rgba(255,255,255,.95)]">
+        <span className="absolute left-2.5 top-2.5 rounded-sm bg-primary/20 px-1.5 py-0.5 text-[15px] font-bold uppercase tracking-wide text-foreground backdrop-blur-[3px]">
           {label}
         </span>
       ) : null}

@@ -1097,7 +1097,7 @@ export function TradeForm({
               size="lg"
               variant="primary"
               disabled={pending || optimizing}
-              className="focus-visible:ring-blue-700"
+              className="focus-visible:ring-primary/60"
             >
               {optimizing
                 ? "Optimizing charts…"

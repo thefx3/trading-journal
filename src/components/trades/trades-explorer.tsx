@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LayoutGrid, List } from "lucide-react";
 import { TradeCardView } from "./trade-card-view";
 import { TradeDateFilter } from "./trade-date-filter";
@@ -39,6 +39,43 @@ function initialExplorerFilters(
   return filters;
 }
 
+function filterTrades(
+  trades: Trade[],
+  filters: Record<string, string | undefined>,
+  selectedTimeframes: string[],
+) {
+  const expectedDateLength =
+    filters.dateRange === "year" ? 4 : filters.dateRange === "month" ? 7 : 10;
+
+  return trades.filter((trade) => {
+    if (filters.mode && trade.journal_mode !== filters.mode) return false;
+    if (filters.instrument && trade.instrument.symbol !== filters.instrument)
+      return false;
+    if (filters.direction && trade.direction !== filters.direction)
+      return false;
+    if (filters.result && !matchesResultFilter(trade, filters.result))
+      return false;
+    if (filters.validity && trade.setup_validity !== filters.validity)
+      return false;
+    if (filters.execution && trade.execution_quality !== filters.execution)
+      return false;
+    if (filters.session && trade.session !== filters.session) return false;
+    if (
+      selectedTimeframes.length &&
+      !matchesTimeframeFilter(trade, selectedTimeframes)
+    )
+      return false;
+    if (
+      filters.dateValue?.length === expectedDateLength &&
+      (filters.dateRange === "day"
+        ? trade.trade_date !== filters.dateValue
+        : !trade.trade_date.startsWith(filters.dateValue))
+    )
+      return false;
+    return true;
+  });
+}
+
 export function TradesExplorer({
   trades,
   timezone,
@@ -63,47 +100,18 @@ export function TradesExplorer({
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, []);
-  let visible = trades;
-  if (filters.mode)
-    visible = visible.filter((trade) => trade.journal_mode === filters.mode);
-  if (filters.instrument)
-    visible = visible.filter(
-      (trade) => trade.instrument.symbol === filters.instrument,
-    );
-  if (filters.direction)
-    visible = visible.filter((trade) => trade.direction === filters.direction);
-  if (filters.result)
-    visible = visible.filter((trade) =>
-      matchesResultFilter(trade, filters.result),
-    );
-  if (filters.validity)
-    visible = visible.filter(
-      (trade) => trade.setup_validity === filters.validity,
-    );
-  if (filters.execution)
-    visible = visible.filter(
-      (trade) => trade.execution_quality === filters.execution,
-    );
-  if (filters.session)
-    visible = visible.filter((trade) => trade.session === filters.session);
-  const selectedTimeframes = parseTimeframeFilter(filters.timeframes);
-  if (selectedTimeframes.length)
-    visible = visible.filter((trade) =>
-      matchesTimeframeFilter(trade, selectedTimeframes),
-    );
-  if (filters.dateValue) {
-    const expectedLength =
-      filters.dateRange === "year" ? 4 : filters.dateRange === "month" ? 7 : 10;
-    if (filters.dateValue.length === expectedLength)
-      visible = visible.filter((trade) =>
-        filters.dateRange === "day"
-          ? trade.trade_date === filters.dateValue
-          : trade.trade_date.startsWith(filters.dateValue!),
-      );
-  }
-  const instruments = [
-    ...new Set(trades.map((trade) => trade.instrument.symbol)),
-  ];
+  const selectedTimeframes = useMemo(
+    () => parseTimeframeFilter(filters.timeframes),
+    [filters.timeframes],
+  );
+  const visible = useMemo(
+    () => filterTrades(trades, filters, selectedTimeframes),
+    [filters, selectedTimeframes, trades],
+  );
+  const instruments = useMemo(
+    () => [...new Set(trades.map((trade) => trade.instrument.symbol))],
+    [trades],
+  );
   const options = [
     ["mode", "Mode", ["live", "study", "practice"]],
     ["instrument", "Instrument", instruments],

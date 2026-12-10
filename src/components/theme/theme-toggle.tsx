@@ -15,9 +15,9 @@ export function ThemeToggle({ className }: { className?: string }) {
       className={cn("control-square cursor-pointer", className)}
     >
       {resolvedTheme === "dark" ? (
-        <Sun className="h-5 w-5 text-amber-400" />
+        <Sun className="h-5 w-5 text-primary" />
       ) : (
-        <Moon className="h-5 w-5 text-indigo-500" />
+        <Moon className="h-5 w-5 text-primary" />
       )}
     </button>
   );

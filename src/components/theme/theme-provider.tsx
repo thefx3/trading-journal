@@ -7,14 +7,16 @@ import {
   useSyncExternalStore,
   useTransition,
 } from "react";
-import { updateTheme } from "@/app/actions/preferences";
+import { updateAppearance } from "@/app/actions/preferences";
+import { type ColorPalette, type Theme } from "@/lib/appearance";
 
-export type Theme = "light" | "dark" | "system";
 type ResolvedTheme = "light" | "dark";
 type ThemeContextValue = {
   theme: Theme;
+  palette: ColorPalette;
   resolvedTheme: ResolvedTheme;
   setTheme: (theme: Theme) => void;
+  setPalette: (palette: ColorPalette) => void;
   pending: boolean;
 };
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -33,12 +35,15 @@ function serverSnapshot() {
 
 export function ThemeProvider({
   initialTheme,
+  initialPalette,
   children,
 }: {
   initialTheme: Theme;
+  initialPalette: ColorPalette;
   children: React.ReactNode;
 }) {
   const [theme, setThemeState] = useState(initialTheme);
+  const [palette, setPaletteState] = useState(initialPalette);
   const systemDark = useSyncExternalStore(
     subscribe,
     systemSnapshot,
@@ -52,15 +57,34 @@ export function ThemeProvider({
     document.documentElement.classList.add(resolvedTheme);
     document.documentElement.style.colorScheme = resolvedTheme;
   }, [resolvedTheme]);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.palette = palette;
+  }, [palette]);
   function setTheme(next: Theme) {
     setThemeState(next);
     localStorage.setItem("risknote-theme", next);
     startTransition(async () => {
-      await updateTheme(next);
+      await updateAppearance(next);
+    });
+  }
+  function setPalette(next: ColorPalette) {
+    setPaletteState(next);
+    localStorage.setItem("risknote-palette", next);
+    startTransition(async () => {
+      await updateAppearance(undefined, next);
     });
   }
   return (
-    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, pending }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        palette,
+        resolvedTheme,
+        setTheme,
+        setPalette,
+        pending,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

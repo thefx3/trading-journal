@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { ThemeScript } from "@/components/theme/theme-script";
 import { getCurrentUser, getJournalPreferences } from "@/lib/supabase/queries";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 export default async function AppLayout({
@@ -28,13 +29,22 @@ export default async function AppLayout({
   ]);
   if (!user) redirect("/login");
   return (
-    <ThemeProvider initialTheme={preferences.theme}>
-      <div className="min-h-screen bg-background">
-        <AppSidebar email={user.email} />
-        <main className="min-h-screen min-w-0 px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-16 sm:px-5 lg:ml-60 lg:px-7 lg:py-8 2xl:px-10">
-          {children}
-        </main>
-      </div>
-    </ThemeProvider>
+    <>
+      <ThemeScript
+        initialTheme={preferences.theme}
+        initialPalette={preferences.colorPalette}
+      />
+      <ThemeProvider
+        initialTheme={preferences.theme}
+        initialPalette={preferences.colorPalette}
+      >
+        <div className="min-h-screen bg-background">
+          <AppSidebar email={user.email} />
+          <main className="min-h-screen min-w-0 px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-16 sm:px-5 lg:ml-60 lg:px-7 lg:py-8 2xl:px-10">
+            {children}
+          </main>
+        </div>
+      </ThemeProvider>
+    </>
   );
 }

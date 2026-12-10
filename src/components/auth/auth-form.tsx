@@ -19,7 +19,7 @@ export function AuthForm() {
   return (
     <div className="surface ambient-panel w-full max-w-sm p-6 sm:p-8">
       <div className="mb-8">
-        <div className="mb-5 grid h-10 w-10 place-items-center rounded-[0.7rem] border border-primary/20 bg-gradient-to-br from-primary/20 to-primary/5 font-mono font-bold text-primary shadow-[0_10px_25px_-16px_var(--primary)]">
+        <div className="mb-5 grid h-10 w-10 place-items-center rounded-md border border-primary/20 bg-primary/[0.07] font-mono font-bold text-primary">
           R
         </div>
         <h1 className="text-2xl font-semibold tracking-[-0.025em]">
