@@ -86,7 +86,7 @@ export function MobileProfileGrid({
         <div className="flex min-w-0 items-center gap-3.5">
           <div
             aria-label="Profile picture"
-            className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-border bg-surface-raised text-xl font-semibold text-primary shadow-inner"
+            className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-border bg-background text-xl font-semibold text-primary"
           >
             {profileInitial}
           </div>
@@ -104,7 +104,7 @@ export function MobileProfileGrid({
       <div className="px-3">
         <MobileModeTabs value={mode} onChange={changeMode} />
       </div>
-      <div className="grid grid-cols-4 px-2 py-5 text-center">
+      <div className="grid grid-cols-4 divide-x divide-border border-b border-border px-2 py-5 text-center">
         <div>
           <strong className="font-mono text-base tabular-nums">
             {model.winRate}%
@@ -136,7 +136,7 @@ export function MobileProfileGrid({
           </p>
         </div>
       </div>
-      <div className="grid gap-6 border-t border-border/70 pt-4">
+      <div className="grid gap-6 pt-4">
         {model.months.map((month) => (
           <section key={month.key} style={{ contentVisibility: "auto" }}>
             <h2 className="mb-2 px-3 text-sm font-semibold capitalize">
@@ -175,7 +175,7 @@ export function MobileProfileGrid({
                       <>
                         <span
                           className={cn(
-                            "absolute bottom-1.5 right-1.5 rounded-md px-1.5 py-0.5 font-mono text-xs font-bold text-white shadow-sm",
+                            "absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-mono text-xs font-bold text-white",
                             dayR > 0
                               ? "bg-emerald-600"
                               : dayR < 0

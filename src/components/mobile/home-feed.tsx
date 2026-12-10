@@ -166,7 +166,7 @@ export function MobileHomeFeed({
 
   return (
     <div className="-mx-3 sm:mx-auto sm:max-w-2xl">
-      <div className="px-3 pb-3 pt-1">
+      <div className="px-3 pt-1">
         <MobileModeTabs value={mode} onChange={changeMode} />
       </div>
       <div className="sticky top-14 z-20">
@@ -175,7 +175,7 @@ export function MobileHomeFeed({
           activeDate={activeDate}
         />
       </div>
-      <div ref={feedRef} className="grid gap-10 pb-4 pt-4 sm:px-0">
+      <div ref={feedRef} className="grid gap-8 pb-4 pt-4 sm:px-0">
         {weekStarts.map((weekStart, weekIndex) => {
           const weekEnd = format(addDays(parseISO(weekStart), 6), "yyyy-MM-dd");
           const weekTrades = tradesByWeek.get(weekStart) ?? [];
@@ -192,7 +192,7 @@ export function MobileHomeFeed({
           }
           return (
             <section key={weekStart} className="min-w-0">
-              <header className="mb-4 flex items-center justify-between border-y border-border/70 bg-surface-raised/55 px-4 py-4">
+              <header className="flex items-center justify-between border-y border-border bg-background px-4 py-4">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
                     {weekIndex === 0 ? "This week" : "Week"}
@@ -212,7 +212,7 @@ export function MobileHomeFeed({
                 </div>
               </header>
               {weekTrades.length ? (
-                <div className="grid gap-5">
+                <div className="grid gap-6">
                   {[...dayGroups.entries()]
                     .toSorted(([a], [b]) => b.localeCompare(a))
                     .map(([date, dayTrades]) => (
@@ -228,7 +228,6 @@ export function MobileHomeFeed({
                               key={trade.id}
                               trade={trade}
                               href={mobileModeHref(`/journal/${date}`, mode)}
-                              footerLabel={`View the day · ${dayTrades.length} trade${dayTrades.length === 1 ? "" : "s"}`}
                             />
                           ))}
                         </div>
@@ -280,7 +279,7 @@ function LinkDayHeader({
   return (
     <Link
       href={mobileModeHref(`/journal/${date}`, mode)}
-      className="mb-2 flex items-center justify-between px-3 text-xs"
+      className="flex items-center justify-between border-b border-border px-4 py-3.5 text-sm"
     >
       <strong>{format(parseISO(date), "EEEE d MMMM")}</strong>
       <span className="text-muted">

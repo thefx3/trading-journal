@@ -70,7 +70,6 @@ export function MobileDayFeed({
               key={trade.id}
               trade={trade}
               href={`/trades/${trade.id}`}
-              footerLabel="Open trade details"
             />
           ))}
         </div>

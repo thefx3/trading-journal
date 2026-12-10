@@ -7,15 +7,15 @@ const MODE_MARKERS: Record<JournalMode, { letter: string; className: string }> =
   {
     live: {
       letter: "L",
-      className: "border-live/25 bg-live/10 text-live",
+      className: "border-transparent bg-live/10 text-live",
     },
     study: {
       letter: "S",
-      className: "border-study/25 bg-study/10 text-study",
+      className: "border-transparent bg-study/10 text-study",
     },
     practice: {
       letter: "P",
-      className: "border-practice/25 bg-practice/10 text-practice",
+      className: "border-transparent bg-practice/10 text-practice",
     },
   };
 

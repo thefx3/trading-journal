@@ -11,15 +11,14 @@ export function MobileWeekTimeline({
   const days = Array.from({ length: 7 }, (_, index) =>
     format(addDays(parseISO(weekStart), index), "yyyy-MM-dd"),
   );
-  const activeIndex = Math.max(0, days.indexOf(activeDate));
 
   return (
     <div
       aria-label="Current position in the week"
-      className="border-y border-border/80 bg-background/94 px-2.5 py-2 backdrop-blur-xl"
+      className="border-b border-border bg-background px-3 py-2.5"
     >
       <div className="grid grid-cols-7 gap-1">
-        {days.map((date, index) => {
+        {days.map((date) => {
           const active = date === activeDate;
           return (
             <div
@@ -29,7 +28,7 @@ export function MobileWeekTimeline({
             >
               <span
                 className={cn(
-                  "block truncate text-[9px] font-semibold uppercase tracking-wide text-subtle",
+                  "block truncate text-[9px] font-medium uppercase tracking-wide text-subtle",
                   active && "text-foreground",
                 )}
               >
@@ -45,8 +44,7 @@ export function MobileWeekTimeline({
               </span>
               <span
                 className={cn(
-                  "mx-auto mt-1 block h-0.5 w-full rounded-full bg-border/70 transition-colors",
-                  index < activeIndex && "bg-primary/25",
+                  "mx-auto mt-1.5 block h-px w-full bg-border transition-colors",
                   active && "bg-primary",
                 )}
               />

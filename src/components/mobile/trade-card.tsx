@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { MobileTradeMedia } from "@/components/mobile/trade-media";
 import { JournalModeMarker } from "@/components/trades/journal-mode";
 import { RValue } from "@/components/trades/result";
@@ -9,17 +8,15 @@ import type { Trade } from "@/types/database";
 export function MobileTradeCard({
   trade,
   href,
-  footerLabel,
 }: {
   trade: Trade;
   href: string;
-  footerLabel: string;
 }) {
   const direction = trade.direction
     ? `${trade.direction[0].toUpperCase()}${trade.direction.slice(1)}`
     : "—";
   return (
-    <article className="border-y border-border/70 bg-surface sm:rounded-xl sm:border">
+    <article className="border-y border-border bg-background sm:border-x">
       <Link
         href={href}
         className="flex min-w-0 items-center gap-2.5 px-3 py-3.5"
@@ -44,13 +41,6 @@ export function MobileTradeCard({
           No chart
         </div>
       )}
-      <Link
-        href={href}
-        className="flex items-center justify-between px-3 py-3 text-xs font-medium text-muted"
-      >
-        {footerLabel}
-        <ArrowRight className="h-4 w-4" />
-      </Link>
     </article>
   );
 }

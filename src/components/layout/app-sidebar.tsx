@@ -47,7 +47,7 @@ function SoonBadge() {
 function Brand() {
   return (
     <Link href="/journal" prefetch className="group flex items-center gap-3">
-      <span className="grid h-9 w-9 place-items-center rounded-[0.7rem] border border-primary/20 bg-gradient-to-br from-primary/20 to-primary/5 font-mono text-base font-bold text-primary shadow-[0_10px_25px_-16px_var(--primary)] transition group-hover:border-primary/35">
+      <span className="grid h-9 w-9 place-items-center rounded-md border border-primary/15 bg-primary/[0.06] font-mono text-base font-semibold text-primary transition group-hover:border-primary/30">
         R
       </span>
       <span className="text-lg font-semibold tracking-tight">Risknote</span>
@@ -69,7 +69,7 @@ function Navigation({ pathname }: { pathname: string }) {
             className={cn(
               "relative flex min-h-11 items-center gap-3 rounded-lg border border-transparent px-3 text-base text-muted transition hover:border-primary/5 hover:bg-primary/[0.035] hover:text-foreground",
               active &&
-                "border-primary/10 bg-gradient-to-r from-primary/10 to-primary/[0.025] text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary",
+                "border-border bg-control text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:bg-primary",
               soon && "pointer-events-none",
             )}
           >
@@ -89,7 +89,7 @@ export function AppSidebar({ email }: { email?: string }) {
   const pathname = usePathname();
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-primary/10 bg-gradient-to-b from-primary/[0.045] via-background to-background p-4 lg:flex lg:flex-col">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-border bg-background p-4 lg:flex lg:flex-col">
         <div className="mb-8 px-2">
           <Brand />
         </div>
@@ -102,7 +102,7 @@ export function AppSidebar({ email }: { email?: string }) {
         <Navigation pathname={pathname} />
         <Account email={email} />
       </aside>
-      <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center border-b border-primary/10 bg-background/88 px-4 backdrop-blur-xl lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center border-b border-border bg-background px-4 lg:hidden">
         <Brand />
       </header>
       <MobileNavigation pathname={pathname} />
@@ -119,7 +119,7 @@ const mobileLinks: NavigationItem[] = [
 
 function MobileNavigation({ pathname }: { pathname: string }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-primary/10 bg-background/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
       <nav
         aria-label="Mobile navigation"
         className="mx-auto grid h-16 max-w-lg grid-cols-4"
@@ -142,12 +142,7 @@ function MobileNavigation({ pathname }: { pathname: string }) {
                 active && "text-primary",
               )}
             >
-              <span
-                className={cn(
-                  "grid h-9 w-12 place-items-center rounded-xl transition",
-                  active && "bg-primary/10",
-                )}
-              >
+              <span className="grid h-9 w-12 place-items-center">
                 <Icon className="h-5 w-5" />
               </span>
               <span>{label}</span>

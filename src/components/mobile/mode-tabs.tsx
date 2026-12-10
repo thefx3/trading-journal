@@ -3,11 +3,11 @@
 import { cn } from "@/lib/utils";
 import type { MobileMode } from "@/lib/trading/mobile";
 
-const MODES: { value: MobileMode; label: string; active: string }[] = [
-  { value: "live", label: "Live", active: "text-live" },
-  { value: "study", label: "Study", active: "text-study" },
-  { value: "practice", label: "Practice", active: "text-practice" },
-  { value: "all", label: "All", active: "text-primary" },
+const MODES: { value: MobileMode; label: string }[] = [
+  { value: "live", label: "Live" },
+  { value: "study", label: "Study" },
+  { value: "practice", label: "Practice" },
+  { value: "all", label: "All" },
 ];
 
 export function MobileModeTabs({
@@ -21,7 +21,7 @@ export function MobileModeTabs({
     <div
       role="group"
       aria-label="Journal mode"
-      className="grid grid-cols-4 rounded-xl border border-border/80 bg-surface p-1"
+      className="grid grid-cols-4 border-b border-border bg-background"
     >
       {MODES.map((mode) => (
         <button
@@ -30,8 +30,9 @@ export function MobileModeTabs({
           aria-pressed={value === mode.value}
           onClick={() => onChange(mode.value)}
           className={cn(
-            "h-9 min-w-0 cursor-pointer rounded-lg text-xs font-medium text-muted transition",
-            value === mode.value && ["bg-control-hover shadow-sm", mode.active],
+            "relative h-12 min-w-0 cursor-pointer text-sm font-medium text-muted transition-colors after:absolute after:inset-x-3 after:bottom-[-1px] after:h-0.5 after:bg-transparent",
+            value === mode.value &&
+              "font-semibold text-primary after:bg-primary",
           )}
         >
           {mode.label}
