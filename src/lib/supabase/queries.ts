@@ -5,6 +5,7 @@ import {
   normalizeJournalMode,
 } from "@/lib/trading/config";
 import type {
+  ImageContext,
   Instrument,
   PlaybookChapter,
   Trade,
@@ -19,7 +20,7 @@ import {
 } from "@/lib/appearance";
 
 const TRADE_SELECT =
-  "*, instrument:instruments(*), images:trade_images(*), study_entries:study_entries(*)";
+  "*, instrument:instruments(*), images:trade_images(*, context:image_contexts(*)), study_entries:study_entries(*)";
 const RECORDED_TRADE_FILTER = "trade_status.eq.taken,trade_status.is.null";
 const SIGNED_URL_BATCH_SIZE = 100;
 type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
@@ -107,6 +108,17 @@ export async function getInstruments(): Promise<Instrument[]> {
   return data ?? [];
 }
 
+export const getImageContexts = cache(async (): Promise<ImageContext[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("image_contexts")
+    .select("*")
+    .order("position")
+    .order("created_at");
+  if (error) throw error;
+  return (data ?? []) as ImageContext[];
+});
+
 export async function getTrades(): Promise<Trade[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -164,7 +176,10 @@ export async function getMobileProfileTrades(): Promise<Trade[]> {
       .or(RECORDED_TRADE_FILTER)
       .order("trade_date", { ascending: false })
       .order("created_at", { ascending: false }),
-    supabase.from("trade_images").select("*").order("position"),
+    supabase
+      .from("trade_images")
+      .select("*, context:image_contexts(*)")
+      .order("position"),
   ]);
   if (tradesResult.error) throw tradesResult.error;
   if (imagesResult.error) throw imagesResult.error;
@@ -195,7 +210,7 @@ export async function getTradeSummaries(): Promise<Trade[]> {
   const { data, error } = await supabase
     .from("trades")
     .select(
-      "*, instrument:instruments(*), images:trade_images(id,timeframe,position), study_entries:study_entries(*)",
+      "*, instrument:instruments(*), images:trade_images(id,timeframe,position,context_id,context:image_contexts(*)), study_entries:study_entries(*)",
     )
     .or(RECORDED_TRADE_FILTER)
     .order("trade_date", { ascending: false })
@@ -309,13 +324,16 @@ export type JournalPreferences = {
   showSeconds: boolean;
   theme: Theme;
   colorPalette: ColorPalette;
+  compactProfile: boolean;
 };
 export const getJournalPreferences = cache(
   async (): Promise<JournalPreferences> => {
     const supabase = await createClient();
     const { data } = await supabase
       .from("profiles")
-      .select("timezone, time_format, show_seconds, theme, color_palette")
+      .select(
+        "timezone, time_format, show_seconds, theme, color_palette, compact_profile",
+      )
       .maybeSingle();
     return {
       timezone: data?.timezone ?? "Europe/Paris",
@@ -323,6 +341,7 @@ export const getJournalPreferences = cache(
       showSeconds: data?.show_seconds ?? true,
       theme: normalizeTheme(data?.theme),
       colorPalette: normalizeColorPalette(data?.color_palette),
+      compactProfile: data?.compact_profile ?? false,
     };
   },
 );

@@ -96,6 +96,20 @@ export async function saveTrade(
     )
   )
     return { error: "Existing chart replacement metadata is invalid." };
+  const contextIds = [
+    ...new Set([
+      ...metaResult.data.map((meta) => meta.contextId),
+      ...existingMetaResult.data.map((meta) => meta.contextId),
+    ]),
+  ];
+  if (contextIds.length) {
+    const { data: ownedContexts, error: contextError } = await supabase
+      .from("image_contexts")
+      .select("id")
+      .in("id", contextIds);
+    if (contextError || ownedContexts?.length !== contextIds.length)
+      return { error: "One or more chart contexts are unavailable." };
+  }
   const derivedResult =
     input.realizedR > 0 ? "win" : input.realizedR < 0 ? "loss" : "be";
   const payload = {
@@ -172,6 +186,7 @@ export async function saveTrade(
             trade_id: tradeId,
             storage_path: path,
             image_type: meta.imageType,
+            context_id: meta.contextId,
             timeframe: meta.timeframe,
             instrument_symbol: meta.instrumentSymbol,
             capture_preset: meta.capturePreset,
@@ -210,6 +225,10 @@ export async function saveTrade(
   }
   const existingRows = existingMetaResult.data.map((meta) => ({
     id: meta.id,
+    context_id: meta.contextId,
+    image_type: meta.imageType,
+    timeframe: meta.timeframe,
+    instrument_symbol: meta.instrumentSymbol,
     crop_x: meta.cropX,
     crop_y: meta.cropY,
     crop_width: meta.cropWidth,
@@ -229,10 +248,11 @@ export async function saveTrade(
       await supabase.storage.from("trade-charts").remove(uploaded);
     const migrationMissing =
       saveError.message.includes("save_trade_bundle") ||
-      saveError.message.includes("schema cache");
+      saveError.message.includes("schema cache") ||
+      saveError.message.includes("context_id");
     return {
       error: migrationMissing
-        ? "Database migration 202611210001_simplify_trade_occurrences.sql has not been applied to Supabase."
+        ? "The latest Risknote database migrations have not been applied to Supabase."
         : saveError.message,
     };
   }

@@ -18,6 +18,10 @@ const labels = {
   other: "Chart",
 } as const;
 
+function contextLabel(image: TradeImage) {
+  return image.context?.name ?? labels[image.image_type];
+}
+
 export function FeedImageGallery({
   images,
   variant = "feed",
@@ -111,13 +115,13 @@ export function FeedImageGallery({
               ) : null}
               <button
                 type="button"
-                aria-label={`Open ${labels[image.image_type]} chart gallery`}
+                aria-label={`Open ${contextLabel(image)} chart gallery`}
                 onClick={() => openAt(index)}
                 className="block w-full cursor-zoom-in text-left"
               >
                 <TradeChartImage
                   image={image}
-                  alt={`${image.image_type} ${image.timeframe} chart`}
+                  alt={`${contextLabel(image)} ${image.timeframe} chart`}
                   sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 35vw"
                   frameAspect={
                     image.capture_preset === "standard" ? "1:1" : "4:3"
@@ -150,7 +154,7 @@ export function FeedImageGallery({
               <button
                 key={image.id}
                 type="button"
-                aria-label={`Open ${labels[image.image_type]} chart`}
+                aria-label={`Open ${contextLabel(image)} chart`}
                 className="block w-full cursor-zoom-in overflow-hidden rounded-lg border border-border text-left"
                 onClick={(event) => {
                   event.preventDefault();
@@ -160,7 +164,7 @@ export function FeedImageGallery({
               >
                 <TradeChartImage
                   image={image}
-                  alt={`${labels[image.image_type]} chart`}
+                  alt={`${contextLabel(image)} chart`}
                   frameAspect={
                     image.capture_preset === "standard" ? "1:1" : "4:3"
                   }
@@ -219,7 +223,7 @@ export function FeedImageGallery({
                 <div className="relative mx-auto aspect-[4/3] max-h-[72vh] w-full overflow-hidden bg-chart-frame shadow-xl">
                   <Image
                     src={image.signed_url!}
-                    alt={`${labels[image.image_type]} chart`}
+                    alt={`${contextLabel(image)} chart`}
                     fill
                     sizes="(max-width: 640px) 92vw, 32vw"
                     className="object-contain"

@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  eachDayOfInterval,
-  endOfMonth,
-  format,
-  parseISO,
-  startOfMonth,
-  subMonths,
-} from "date-fns";
+import { format, parseISO } from "date-fns";
 import { Settings } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -16,6 +9,7 @@ import { useMobileMode } from "./use-mobile-mode";
 import { RValue } from "@/components/trades/result";
 import { TradeChartImage } from "@/components/trades/trade-chart-image";
 import { mobileModeHref, type MobileMode } from "@/lib/trading/mobile";
+import { buildProfileMonths } from "@/lib/trading/profile";
 import { cn } from "@/lib/utils";
 import type { Trade } from "@/types/database";
 
@@ -24,11 +18,13 @@ export function MobileProfileGrid({
   todayKey,
   initialMode,
   email,
+  compact,
 }: {
   trades: Trade[];
   todayKey: string;
   initialMode: MobileMode;
   email?: string;
+  compact: boolean;
 }) {
   const [mode, changeMode] = useMobileMode(initialMode);
   const model = useMemo(() => {
@@ -37,11 +33,9 @@ export function MobileProfileGrid({
         ? trades
         : trades.filter((trade) => trade.journal_mode === mode);
     const grouped = new Map<string, Trade[]>();
-    let earliest = todayKey;
     let totalR = 0;
     let wins = 0;
     for (const trade of visible) {
-      if (trade.trade_date < earliest) earliest = trade.trade_date;
       const realizedR = Number(trade.realized_r ?? 0);
       totalR += realizedR;
       if (realizedR > 0) wins += 1;
@@ -49,26 +43,7 @@ export function MobileProfileGrid({
       if (day) day.push(trade);
       else grouped.set(trade.trade_date, [trade]);
     }
-    const months: { key: string; days: string[] }[] = [];
-    let cursor = startOfMonth(parseISO(todayKey));
-    const earliestMonth = format(
-      startOfMonth(parseISO(earliest)),
-      "yyyy-MM-dd",
-    );
-    while (format(cursor, "yyyy-MM-dd") >= earliestMonth) {
-      const monthEnd = endOfMonth(cursor);
-      const end =
-        format(monthEnd, "yyyy-MM-dd") > todayKey
-          ? parseISO(todayKey)
-          : monthEnd;
-      months.push({
-        key: format(cursor, "yyyy-MM"),
-        days: eachDayOfInterval({ start: cursor, end })
-          .reverse()
-          .map((day) => format(day, "yyyy-MM-dd")),
-      });
-      cursor = subMonths(cursor, 1);
-    }
+    const months = buildProfileMonths(grouped.keys(), todayKey, compact);
     return {
       visible,
       grouped,
@@ -76,7 +51,7 @@ export function MobileProfileGrid({
       totalR,
       winRate: visible.length ? Math.round((wins / visible.length) * 100) : 0,
     };
-  }, [mode, todayKey, trades]);
+  }, [compact, mode, todayKey, trades]);
   const tradedDays = model.grouped.size;
   const profileInitial = email?.trim().charAt(0).toUpperCase() || "R";
 
@@ -85,16 +60,16 @@ export function MobileProfileGrid({
       <header className="flex items-center justify-between px-4 pb-5 pt-2">
         <div className="flex min-w-0 items-center gap-3.5">
           <div
+            role="img"
             aria-label="Profile picture"
             className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-border bg-background text-xl font-semibold text-primary"
           >
             {profileInitial}
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg font-semibold">Trading Journal</h1>
-            <p className="mt-0.5 truncate text-xs text-muted">
+            <h1 className="truncate text-sm font-medium text-secondary">
               {email ?? "Your trading profile"}
-            </p>
+            </h1>
           </div>
         </div>
         <Link href="/settings" aria-label="Settings" className="control-square">
@@ -137,12 +112,22 @@ export function MobileProfileGrid({
         </div>
       </div>
       <div className="grid gap-6 pt-4">
+        {compact && !model.months.length ? (
+          <div className="grid min-h-44 place-items-center px-6 text-center text-sm text-muted">
+            No traded days in this view.
+          </div>
+        ) : null}
         {model.months.map((month) => (
           <section key={month.key} style={{ contentVisibility: "auto" }}>
             <h2 className="mb-2 px-3 text-sm font-semibold capitalize">
               {format(parseISO(`${month.key}-01`), "MMMM yyyy")}
             </h2>
-            <div className="grid grid-cols-3 gap-px bg-border/80">
+            <div
+              className={cn(
+                "grid grid-cols-3 gap-px",
+                compact ? "bg-background" : "bg-border/80",
+              )}
+            >
               {month.days.map((date) => {
                 const dayTrades = model.grouped.get(date) ?? [];
                 const ordered = dayTrades.toSorted((a, b) =>
@@ -200,7 +185,10 @@ export function MobileProfileGrid({
                     key={date}
                     href={mobileModeHref(`/journal/${date}`, mode)}
                     aria-label={`${format(parseISO(date), "d MMMM yyyy")}, ${dayTrades.length} trades`}
-                    className="relative aspect-square min-w-0 overflow-hidden bg-chart-frame transition-opacity active:opacity-80"
+                    className={cn(
+                      "relative aspect-square min-w-0 overflow-hidden bg-chart-frame transition-opacity active:opacity-80",
+                      compact && "ring-1 ring-inset ring-border",
+                    )}
                   >
                     {content}
                   </Link>

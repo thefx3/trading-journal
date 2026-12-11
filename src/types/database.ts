@@ -23,6 +23,17 @@ export type TradingSession =
 export type ImageType =
   "htf_analysis" | "setup" | "entry" | "management" | "exit" | "other";
 
+export interface ImageContext {
+  id: string;
+  user_id: string;
+  name: string;
+  legacy_type: ImageType | null;
+  position: number;
+  archived: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Instrument {
   id: string;
   symbol: string;
@@ -37,6 +48,8 @@ export interface TradeImage {
   trade_id: string;
   storage_path: string;
   image_type: ImageType;
+  context_id: string | null;
+  context?: ImageContext | null;
   timeframe: string;
   position: number;
   created_at: string;

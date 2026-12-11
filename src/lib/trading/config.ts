@@ -1,4 +1,4 @@
-import type { ImageType, JournalMode, TradingSession } from "@/types/database";
+import type { JournalMode, TradingSession } from "@/types/database";
 
 export const JOURNAL_MODES: Record<
   JournalMode,
@@ -71,14 +71,6 @@ export function compareTimeframesDescending(a: string, b: string) {
     (TIMEFRAME_PRIORITY.get(b.toLowerCase()) ?? TIMEFRAMES.length)
   );
 }
-export const IMAGE_TYPES: { value: ImageType; label: string }[] = [
-  { value: "htf_analysis", label: "HTF Analysis" },
-  { value: "setup", label: "Context" },
-  { value: "entry", label: "Entry" },
-  { value: "management", label: "Management" },
-  { value: "exit", label: "Exit" },
-  { value: "other", label: "Other" },
-];
 export const SESSION_LABELS: Record<TradingSession, string> = {
   asia: "Asia",
   london: "London",

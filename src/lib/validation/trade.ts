@@ -78,6 +78,7 @@ export const imageMetaSchema = z
   .array(
     z
       .object({
+        contextId: z.string().uuid(),
         imageType: z.enum([
           "htf_analysis",
           "setup",
@@ -111,5 +112,22 @@ export const imageMetaSchema = z
   .max(6);
 
 export const existingImageMetaSchema = z
-  .array(z.object({ id: z.string().uuid() }).and(cropStateSchema))
+  .array(
+    z
+      .object({
+        id: z.string().uuid(),
+        contextId: z.string().uuid(),
+        imageType: z.enum([
+          "htf_analysis",
+          "setup",
+          "entry",
+          "management",
+          "exit",
+          "other",
+        ]),
+        timeframe: z.string().min(1).max(16),
+        instrumentSymbol: z.string().min(1).max(24),
+      })
+      .and(cropStateSchema),
+  )
   .max(6);

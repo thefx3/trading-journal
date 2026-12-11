@@ -6,7 +6,7 @@ import type {
 import { cn } from "@/lib/utils";
 
 const base =
-  "h-10 w-full rounded-[0.625rem] border border-primary/10 bg-control px-3 text-[13px] text-foreground outline-none transition-[border-color,box-shadow,background-color] hover:border-primary/20 focus:border-primary/55 focus:bg-surface-raised focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-10 w-full rounded-md border border-primary/10 bg-control px-3 text-[13px] text-foreground outline-none transition-[border-color,box-shadow,background-color] hover:border-primary/20 focus:border-primary/55 focus:bg-surface-raised focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Input({
   className,
@@ -45,7 +45,7 @@ export function Field({
       <span>
         {label}
         {hint ? (
-          <small className="ml-2 font-normal text-subtle">{hint}</small>
+          <small className="ml-2 font-normal text-muted">{hint}</small>
         ) : null}
       </span>
       {children}

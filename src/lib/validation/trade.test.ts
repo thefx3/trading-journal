@@ -52,6 +52,7 @@ describe("tradeSchema", () => {
 
 describe("imageMetaSchema", () => {
   const image = {
+    contextId: "5f4dcc3b-5aa7-4e15-8f8e-a7f3b18d2601",
     imageType: "setup",
     timeframe: "5min",
     instrumentSymbol: "GC",

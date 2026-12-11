@@ -24,6 +24,7 @@ export default async function ProfilePage({
       todayKey={currentDateInTimezone(preferences.timezone)}
       initialMode={parseMobileMode(params.mode)}
       email={user?.email}
+      compact={preferences.compactProfile}
     />
   );
 }

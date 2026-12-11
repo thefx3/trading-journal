@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardPaste, ImagePlus, SlidersHorizontal, X } from "lucide-react";
 import { saveTrade } from "@/app/actions/trades";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { JournalModeSelector } from "./journal-mode";
-import { IMAGE_TYPES, SESSION_LABELS, TIMEFRAMES } from "@/lib/trading/config";
+import { SESSION_LABELS, TIMEFRAMES } from "@/lib/trading/config";
 import { cn } from "@/lib/utils";
 import {
   extractCapturedChart,
@@ -24,6 +24,8 @@ import type {
   Direction,
   ExecutionError,
   ExecutionQuality,
+  ImageContext,
+  ImageType,
   Instrument,
   JournalMode,
   Trade,
@@ -40,13 +42,14 @@ type Chart = {
   file: File;
   sourceFile: File;
   url: string;
-  imageType: string;
+  contextId: string;
   timeframe: string;
   instrumentSymbol: string;
   capturePreset: "standard" | "wide";
   isComposed: boolean;
   crop: CropState;
   cropApplied: boolean;
+  compositionCrop?: CropState;
   originalSize: number;
   optimized: boolean;
 };
@@ -54,12 +57,14 @@ type ExistingCrop = CropState & {
   id: string;
   url: string;
   storagePath: string;
-  imageType: string;
+  contextId: string;
   timeframe: string;
+  instrumentSymbol: string;
   capturePreset: "standard" | "wide";
   replacementFile?: File;
   sourceFile?: File;
   sourceUrl?: string;
+  compositionCrop?: CropState;
 };
 const MAX_CHARTS = 6;
 const MAX_CHART_SIZE = 10 * 1024 * 1024;
@@ -171,10 +176,12 @@ function ChoiceField({
 
 export function TradeForm({
   instruments,
+  imageContexts,
   timezone,
   trade,
 }: {
   instruments: Instrument[];
+  imageContexts: ImageContext[];
   timezone: string;
   trade?: Trade;
 }) {
@@ -182,6 +189,22 @@ export function TradeForm({
   const fileInput = useRef<HTMLInputElement>(null);
   const existingFilesInput = useRef<HTMLInputElement>(null);
   const now = new Date();
+  const contextById = useMemo(
+    () => new Map(imageContexts.map((context) => [context.id, context])),
+    [imageContexts],
+  );
+  const activeImageContexts = useMemo(
+    () => imageContexts.filter((context) => !context.archived),
+    [imageContexts],
+  );
+  const defaultContextId =
+    activeImageContexts.find((context) => context.legacy_type === "setup")
+      ?.id ??
+    activeImageContexts[0]?.id ??
+    imageContexts[0]?.id ??
+    "";
+  const legacyTypeFor = (contextId: string): ImageType =>
+    contextById.get(contextId)?.legacy_type ?? "other";
   const zonedNow = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone,
@@ -226,8 +249,15 @@ export function TradeForm({
         id: image.id,
         url: image.signed_url!,
         storagePath: image.storage_path,
-        imageType: image.image_type,
+        contextId:
+          image.context_id ??
+          imageContexts.find(
+            (context) => context.legacy_type === image.image_type,
+          )?.id ??
+          defaultContextId,
         timeframe: image.timeframe,
+        instrumentSymbol:
+          image.instrument_symbol ?? trade?.instrument.symbol ?? instrument,
         capturePreset: image.capture_preset ?? "standard",
         cropX: Number(image.crop_x ?? 0),
         cropY: Number(image.crop_y ?? 0),
@@ -318,53 +348,6 @@ export function TradeForm({
     return extractCapturedChart(captured, chart.capturePreset);
   }
 
-  useEffect(() => {
-    if (!trade?.id || !existingCrops.length) return;
-    let cancelled = false;
-    void Promise.resolve()
-      .then(() => {
-        if (!cancelled) setOptimizing(true);
-        return Promise.all(
-          existingCrops.map(async (chart) => ({
-            replacementFile: await rewriteExistingChartDate(
-              chart,
-              trade.trade_date,
-            ),
-            sourceFile: await loadExistingSource(chart),
-          })),
-        );
-      })
-      .then((prepared) => {
-        if (cancelled) return;
-        setExistingCharts(
-          existingCrops.map((chart, index) => {
-            const { replacementFile, sourceFile } = prepared[index];
-            return {
-              ...chart,
-              replacementFile,
-              sourceFile,
-              url: createChartUrl(replacementFile),
-              sourceUrl: createChartUrl(sourceFile),
-            };
-          }),
-        );
-      })
-      .catch(() => {
-        if (!cancelled)
-          setUploadError(
-            "The existing chart dates could not be prepared for editing.",
-          );
-      })
-      .finally(() => {
-        if (!cancelled) setOptimizing(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // Existing charts only need normalization once when the edit form opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trade?.id]);
-
   async function addFiles(
     files: FileList | null,
     suppliedMetadata?: (TradingJournalImageMetadata | null)[],
@@ -422,7 +405,7 @@ export function TradeForm({
           file: result.file,
           sourceFile: editableSource,
           url: createChartUrl(result.file),
-          imageType: "setup",
+          contextId: defaultContextId,
           timeframe: embedded?.timeframe ?? "5min",
           instrumentSymbol: embedded?.symbol ?? instrument,
           capturePreset: embedded?.preset ?? "standard",
@@ -554,12 +537,206 @@ export function TradeForm({
       setExecutionQuality("bad");
     }
   }
+  function contextsFor(currentId: string) {
+    return imageContexts.filter(
+      (context) => !context.archived || context.id === currentId,
+    );
+  }
+
+  async function openExistingCrop(index: number) {
+    const target = existingCrops[index];
+    if (!target) return;
+    if (target.sourceFile && target.sourceUrl) {
+      setCropTarget({ kind: "existing", index });
+      return;
+    }
+    setOptimizing(true);
+    setUploadError(null);
+    try {
+      const sourceFile = await loadExistingSource(target);
+      const sourceUrl = createChartUrl(sourceFile);
+      setExistingCharts(
+        existingCrops.map((chart, chartIndex) =>
+          chartIndex === index ? { ...chart, sourceFile, sourceUrl } : chart,
+        ),
+      );
+      setCropTarget({ kind: "existing", index });
+    } catch {
+      setUploadError("This chart could not be prepared for reframing.");
+    } finally {
+      setOptimizing(false);
+    }
+  }
+
+  async function changeNewChartTimeframe(index: number, timeframe: string) {
+    const target = charts[index];
+    if (!target || target.timeframe === timeframe) return;
+    if (!target.isComposed) {
+      setCharts(
+        charts.map((chart, chartIndex) =>
+          chartIndex === index ? { ...chart, timeframe } : chart,
+        ),
+      );
+      return;
+    }
+    setOptimizing(true);
+    setUploadError(null);
+    try {
+      const file = await composeTradeChart(
+        target.sourceFile,
+        target.compositionCrop ?? DEFAULT_CROP,
+        target.capturePreset,
+        instrument,
+        timeframe,
+        date,
+      );
+      revokeChartUrl(target.url);
+      setCharts(
+        charts.map((chart, chartIndex) =>
+          chartIndex === index
+            ? {
+                ...chart,
+                file,
+                url: createChartUrl(file),
+                timeframe,
+                instrumentSymbol: instrument,
+              }
+            : chart,
+        ),
+      );
+    } catch {
+      setUploadError("This chart timeframe could not be updated.");
+    } finally {
+      setOptimizing(false);
+    }
+  }
+
+  async function changeExistingTimeframe(index: number, timeframe: string) {
+    const target = existingCrops[index];
+    if (!target || target.timeframe === timeframe) return;
+    setOptimizing(true);
+    setUploadError(null);
+    try {
+      const sourceFile = await loadExistingSource(target);
+      const composed = await composeTradeChart(
+        sourceFile,
+        target.compositionCrop ?? target,
+        target.capturePreset,
+        instrument,
+        timeframe,
+        date,
+      );
+      const replacementFile = new File([composed], `${target.id}.webp`, {
+        type: "image/webp",
+        lastModified: composed.lastModified,
+      });
+      revokeChartUrl(target.url);
+      setExistingCharts(
+        existingCrops.map((chart, chartIndex) =>
+          chartIndex === index
+            ? {
+                ...chart,
+                ...DEFAULT_CROP,
+                replacementFile,
+                sourceFile,
+                url: createChartUrl(replacementFile),
+                timeframe,
+                instrumentSymbol: instrument,
+              }
+            : chart,
+        ),
+      );
+    } catch {
+      setUploadError("This chart timeframe could not be updated.");
+    } finally {
+      setOptimizing(false);
+    }
+  }
+
+  async function changeInstrument(nextInstrument: string) {
+    if (nextInstrument === instrument) return;
+    if (!charts.length && !existingCrops.length) {
+      setInstrument(nextInstrument);
+      return;
+    }
+    setOptimizing(true);
+    setUploadError(null);
+    try {
+      const preparedExisting = await Promise.all(
+        existingCrops.map(async (chart) => {
+          const sourceFile = await loadExistingSource(chart);
+          const composed = await composeTradeChart(
+            sourceFile,
+            chart.compositionCrop ?? chart,
+            chart.capturePreset,
+            nextInstrument,
+            chart.timeframe,
+            date,
+          );
+          return {
+            replacementFile: new File([composed], `${chart.id}.webp`, {
+              type: "image/webp",
+              lastModified: composed.lastModified,
+            }),
+            sourceFile,
+          };
+        }),
+      );
+      const preparedNew = await Promise.all(
+        charts.map(async (chart) =>
+          chart.isComposed
+            ? await composeTradeChart(
+                chart.sourceFile,
+                chart.compositionCrop ?? DEFAULT_CROP,
+                chart.capturePreset,
+                nextInstrument,
+                chart.timeframe,
+                date,
+              )
+            : null,
+        ),
+      );
+      setExistingCharts(
+        existingCrops.map((chart, index) => {
+          revokeChartUrl(chart.url);
+          const prepared = preparedExisting[index]!;
+          return {
+            ...chart,
+            ...DEFAULT_CROP,
+            ...prepared,
+            url: createChartUrl(prepared.replacementFile),
+            instrumentSymbol: nextInstrument,
+          };
+        }),
+      );
+      setCharts(
+        charts.map((chart, index) => {
+          const file = preparedNew[index];
+          if (!file) return { ...chart, instrumentSymbol: nextInstrument };
+          revokeChartUrl(chart.url);
+          return {
+            ...chart,
+            file,
+            url: createChartUrl(file),
+            instrumentSymbol: nextInstrument,
+          };
+        }),
+      );
+      setInstrument(nextInstrument);
+    } catch {
+      setUploadError("The chart instrument could not be updated.");
+    } finally {
+      setOptimizing(false);
+    }
+  }
   const cropItem =
     cropTarget?.kind === "new"
       ? charts[cropTarget.index]
         ? {
             src: charts[cropTarget.index].url,
-            crop: charts[cropTarget.index].crop,
+            crop:
+              charts[cropTarget.index].compositionCrop ??
+              charts[cropTarget.index].crop,
             preset: charts[cropTarget.index].capturePreset,
             allowTrim: true,
           }
@@ -570,7 +747,9 @@ export function TradeForm({
               src:
                 existingCrops[cropTarget.index].sourceUrl ??
                 existingCrops[cropTarget.index].url,
-              crop: existingCrops[cropTarget.index],
+              crop:
+                existingCrops[cropTarget.index].compositionCrop ??
+                existingCrops[cropTarget.index],
               preset: existingCrops[cropTarget.index].capturePreset,
               allowTrim: true,
             }
@@ -601,6 +780,7 @@ export function TradeForm({
                 instrumentSymbol: instrument,
                 isComposed: true,
                 crop: DEFAULT_CROP,
+                compositionCrop: crop,
                 cropApplied: true,
               }
             : item,
@@ -644,6 +824,8 @@ export function TradeForm({
                   replacementFile,
                   sourceFile,
                   url: createChartUrl(replacementFile),
+                  instrumentSymbol: instrument,
+                  compositionCrop: crop,
                   ...DEFAULT_CROP,
                 }
               : item,
@@ -710,14 +892,15 @@ export function TradeForm({
           value={JSON.stringify(
             charts.map(
               ({
-                imageType,
+                contextId,
                 timeframe,
                 instrumentSymbol,
                 capturePreset,
                 isComposed,
                 crop,
               }) => ({
-                imageType,
+                contextId,
+                imageType: legacyTypeFor(contextId),
                 timeframe,
                 instrumentSymbol,
                 capturePreset,
@@ -734,6 +917,9 @@ export function TradeForm({
             existingCrops.map(
               ({
                 id,
+                contextId,
+                timeframe,
+                instrumentSymbol,
                 cropX,
                 cropY,
                 cropWidth,
@@ -743,6 +929,10 @@ export function TradeForm({
                 aspectRatio,
               }) => ({
                 id,
+                contextId,
+                imageType: legacyTypeFor(contextId),
+                timeframe,
+                instrumentSymbol,
                 cropX,
                 cropY,
                 cropWidth,
@@ -801,20 +991,46 @@ export function TradeForm({
                     alt={`Existing chart ${index + 1}`}
                     interactive={false}
                   />
-                  <div className="flex items-center justify-between p-3 text-sm">
-                    <span>
-                      {
-                        IMAGE_TYPES.find(
-                          (type) => type.value === chart.imageType,
-                        )?.label
-                      }{" "}
-                      · {chart.timeframe}
-                    </span>
+                  <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1fr_1fr_auto]">
+                    <Select
+                      aria-label={`Context for existing chart ${index + 1}`}
+                      value={chart.contextId}
+                      disabled={optimizing}
+                      onChange={(event) =>
+                        setExistingCharts(
+                          existingCrops.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, contextId: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    >
+                      {contextsFor(chart.contextId).map((context) => (
+                        <option key={context.id} value={context.id}>
+                          {context.name}
+                          {context.archived ? " (Archived)" : ""}
+                        </option>
+                      ))}
+                    </Select>
+                    <Select
+                      aria-label={`Timeframe for existing chart ${index + 1}`}
+                      value={chart.timeframe}
+                      disabled={optimizing}
+                      onChange={(event) =>
+                        void changeExistingTimeframe(index, event.target.value)
+                      }
+                    >
+                      {TIMEFRAMES.map((timeframe) => (
+                        <option key={timeframe}>{timeframe}</option>
+                      ))}
+                    </Select>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => setCropTarget({ kind: "existing", index })}
+                      disabled={optimizing}
+                      onClick={() => void openExistingCrop(index)}
                     >
                       <SlidersHorizontal className="h-4 w-4" />
                       Adjust
@@ -861,34 +1077,30 @@ export function TradeForm({
                 </div>
                 <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
                   <Select
-                    value={chart.imageType}
+                    aria-label={`Context for chart ${index + 1}`}
+                    value={chart.contextId}
                     onChange={(event) =>
                       setCharts(
                         charts.map((item, itemIndex) =>
                           itemIndex === index
-                            ? { ...item, imageType: event.target.value }
+                            ? { ...item, contextId: event.target.value }
                             : item,
                         ),
                       )
                     }
                   >
-                    {IMAGE_TYPES.map((type) => (
-                      <option key={type.value} value={type.value}>
-                        {type.label}
+                    {contextsFor(chart.contextId).map((context) => (
+                      <option key={context.id} value={context.id}>
+                        {context.name}
+                        {context.archived ? " (Archived)" : ""}
                       </option>
                     ))}
                   </Select>
                   <Select
                     value={chart.timeframe}
-                    disabled={chart.isComposed}
+                    disabled={optimizing}
                     onChange={(event) =>
-                      setCharts(
-                        charts.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, timeframe: event.target.value }
-                            : item,
-                        ),
-                      )
+                      void changeNewChartTimeframe(index, event.target.value)
                     }
                   >
                     {TIMEFRAMES.map((timeframe) => (
@@ -917,20 +1129,15 @@ export function TradeForm({
                     <option value="standard">Standard</option>
                     <option value="wide">Wide</option>
                   </Select>
-                  {chart.isComposed ? (
-                    <span className="grid h-10 place-items-center text-xs text-positive">
-                      Ready
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-label={`Adjust chart ${index + 1}`}
-                      onClick={() => setCropTarget({ kind: "new", index })}
-                      className="control-square cursor-pointer"
-                    >
-                      <SlidersHorizontal className="h-4 w-4" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    aria-label={`Adjust chart ${index + 1}`}
+                    disabled={optimizing}
+                    onClick={() => setCropTarget({ kind: "new", index })}
+                    className="control-square cursor-pointer disabled:opacity-45"
+                  >
+                    <SlidersHorizontal className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
             ))}
@@ -998,7 +1205,8 @@ export function TradeForm({
             <Field label="Instrument">
               <Select
                 value={instrument}
-                onChange={(event) => setInstrument(event.target.value)}
+                disabled={optimizing}
+                onChange={(event) => void changeInstrument(event.target.value)}
               >
                 {instruments.map((item) => (
                   <option key={item.id} value={item.symbol}>
@@ -1051,7 +1259,7 @@ export function TradeForm({
                         ? value === "long"
                           ? "border-emerald-700 bg-emerald-950/50 text-emerald-300"
                           : "border-red-800 bg-red-950/40 text-red-300"
-                        : "border-zinc-800 text-zinc-600",
+                        : "border-border text-muted",
                     )}
                   >
                     {value}

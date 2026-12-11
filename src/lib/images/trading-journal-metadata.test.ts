@@ -99,6 +99,7 @@ describe("readTradingJournalMetadata", () => {
     expect(TIMEFRAMES).toContain(metadata?.timeframe);
     const [image] = imageMetaSchema.parse([
       {
+        contextId: "5f4dcc3b-5aa7-4e15-8f8e-a7f3b18d2601",
         imageType: "entry",
         timeframe: metadata?.timeframe,
         instrumentSymbol: metadata?.symbol,
