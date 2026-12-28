@@ -6,7 +6,8 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { JournalModeMarker } from "@/components/trades/journal-mode";
 import { RValue } from "@/components/trades/result";
-import { TradeChartImage } from "@/components/trades/trade-chart-image";
+import { ChartShot } from "@/components/trades/chart-shot";
+import { chartAlt } from "@/lib/trading/charts";
 import { cn } from "@/lib/utils";
 import { SESSION_LABELS } from "@/lib/trading/config";
 import type { Trade, TradeImage } from "@/types/database";
@@ -20,9 +21,11 @@ function enlargedRowClass(imageCount: number) {
 function TradeCardGallery({
   images,
   symbol,
+  date,
 }: {
   images: TradeImage[];
   symbol: string;
+  date: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -56,13 +59,11 @@ function TradeCardGallery({
             onClick={() => setOpen(true)}
             className="min-w-0 cursor-zoom-in text-left ring-1 ring-inset ring-border focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
           >
-            <TradeChartImage
+            <ChartShot
               image={image}
-              alt={`${symbol} ${image.timeframe} chart`}
-              label={image.timeframe}
+              alt={chartAlt(symbol, image.timeframe, date)}
               sizes="(max-width: 640px) 12rem, (max-width: 1024px) 14rem, 18rem"
-              className="rounded-none"
-              interactive={false}
+              className="aspect-square px-2 py-2 sm:aspect-[6/5] sm:px-3"
             />
           </button>
         ))}
@@ -102,13 +103,11 @@ function TradeCardGallery({
             >
               {images.map((image) => (
                 <div key={image.id} className="ring-1 ring-inset ring-border">
-                  <TradeChartImage
+                  <ChartShot
                     image={image}
-                    alt={`${symbol} ${image.timeframe} chart`}
-                    label={image.timeframe}
+                    alt={chartAlt(symbol, image.timeframe, date)}
                     sizes="(max-width: 960px) 320px, 50vw"
-                    className="rounded-none"
-                    interactive={false}
+                    className="aspect-[6/5] max-h-[80vh] px-2 py-2 sm:px-4 sm:py-3.5"
                   />
                 </div>
               ))}
@@ -167,6 +166,7 @@ export function TradeCardView({ trades }: { trades: Trade[] }) {
               <TradeCardGallery
                 images={images}
                 symbol={trade.instrument.symbol}
+                date={trade.trade_date}
               />
             ) : (
               <div className="p-4 sm:p-5">

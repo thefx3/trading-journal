@@ -6,15 +6,19 @@ import { saveTrade } from "@/app/actions/trades";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { JournalModeSelector } from "./journal-mode";
-import { SESSION_LABELS, TIMEFRAMES } from "@/lib/trading/config";
+import {
+  isKnownTimeframe,
+  SESSION_LABELS,
+  TIMEFRAMES,
+} from "@/lib/trading/config";
 import { cn } from "@/lib/utils";
 import {
   extractCapturedChart,
   optimizeTradeChart,
 } from "@/lib/images/optimize-trade-chart";
 import {
-  composeTradeChart,
-  overwriteTradeChartDate,
+  cropTradeChart,
+  recomposeTradeChart,
 } from "@/lib/images/compose-trade-chart";
 import type {
   Direction,
@@ -32,18 +36,16 @@ import {
   ImageCropEditor,
   type CropState,
 } from "./image-crop-editor";
-import { TradeChartImage } from "./trade-chart-image";
+import { ChartCanvas } from "./chart-shot";
 
 type Chart = {
   file: File;
   sourceFile: File;
+  sourceUrl: string;
   url: string;
   contextId: string;
   timeframe: string;
-  instrumentSymbol: string;
   capturePreset: "standard" | "wide";
-  isComposed: boolean;
-  crop: CropState;
   cropApplied: boolean;
   compositionCrop?: CropState;
 };
@@ -55,6 +57,7 @@ type ExistingCrop = CropState & {
   timeframe: string;
   instrumentSymbol: string;
   capturePreset: "standard" | "wide";
+  isComposed: boolean;
   replacementFile?: File;
   sourceFile?: File;
   sourceUrl?: string;
@@ -195,6 +198,7 @@ export function TradeForm({
         instrumentSymbol:
           image.instrument_symbol ?? trade?.instrument.symbol ?? instrument,
         capturePreset: image.capture_preset ?? "standard",
+        isComposed: image.is_composed,
         cropX: Number(image.crop_x ?? 0),
         cropY: Number(image.crop_y ?? 0),
         cropWidth: Number(image.crop_width ?? 100),
@@ -254,26 +258,6 @@ export function TradeForm({
       existingFilesInput.current.files = transfer.files;
   }
 
-  async function rewriteExistingChartDate(
-    chart: ExistingCrop,
-    tradeDate: string,
-  ) {
-    const response = await fetch(chart.url);
-    if (!response.ok) throw new Error("Existing chart could not be loaded");
-    const source = new File([await response.blob()], `${chart.id}.webp`, {
-      type: "image/webp",
-    });
-    const rewritten = await overwriteTradeChartDate(
-      source,
-      chart.capturePreset,
-      tradeDate,
-    );
-    return new File([rewritten], `${chart.id}.webp`, {
-      type: "image/webp",
-      lastModified: rewritten.lastModified,
-    });
-  }
-
   async function loadExistingSource(chart: ExistingCrop) {
     if (chart.sourceFile) return chart.sourceFile;
     const response = await fetch(chart.url);
@@ -281,7 +265,9 @@ export function TradeForm({
     const captured = new File([await response.blob()], `${chart.id}.webp`, {
       type: "image/webp",
     });
-    return extractCapturedChart(captured, chart.capturePreset);
+    return chart.isComposed
+      ? extractCapturedChart(captured, chart.capturePreset)
+      : captured;
   }
 
   async function addFiles(files: FileList | null) {
@@ -320,13 +306,11 @@ export function TradeForm({
         additions.push({
           file,
           sourceFile: source,
+          sourceUrl: createChartUrl(source),
           url: createChartUrl(file),
           contextId: defaultContextId,
           timeframe: "5min",
-          instrumentSymbol: instrument,
           capturePreset: "standard",
-          isComposed: false,
-          crop: DEFAULT_CROP,
           cropApplied: false,
         });
       }
@@ -342,48 +326,8 @@ export function TradeForm({
 
   function removeChart(index: number) {
     revokeChartUrl(charts[index].url);
+    revokeChartUrl(charts[index].sourceUrl);
     setCharts(charts.filter((_, itemIndex) => itemIndex !== index));
-  }
-
-  async function changeTradeDate(nextDate: string) {
-    setDate(nextDate);
-    const composedCharts = charts.filter((chart) => chart.isComposed);
-    if (!nextDate || (!composedCharts.length && !existingCrops.length)) return;
-    setOptimizing(true);
-    setUploadError(null);
-    try {
-      const rewritten = await Promise.all(
-        charts.map(async (chart) =>
-          chart.isComposed
-            ? overwriteTradeChartDate(chart.file, chart.capturePreset, nextDate)
-            : null,
-        ),
-      );
-      const rewrittenExisting = await Promise.all(
-        existingCrops.map((chart) => rewriteExistingChartDate(chart, nextDate)),
-      );
-      const next = charts.map((chart, index) => {
-        const file = rewritten[index];
-        if (!file) return chart;
-        revokeChartUrl(chart.url);
-        return { ...chart, file, url: createChartUrl(file) };
-      });
-      setCharts(next);
-      setExistingCharts(
-        existingCrops.map((chart, index) => {
-          revokeChartUrl(chart.url);
-          return {
-            ...chart,
-            replacementFile: rewrittenExisting[index],
-            url: createChartUrl(rewrittenExisting[index]),
-          };
-        }),
-      );
-    } catch {
-      setUploadError("The chart dates could not be updated. Please try again.");
-    } finally {
-      setOptimizing(false);
-    }
   }
 
   function changeMode(nextMode: JournalMode) {
@@ -430,175 +374,22 @@ export function TradeForm({
     }
   }
 
-  async function changeNewChartTimeframe(index: number, timeframe: string) {
-    const target = charts[index];
-    if (!target || target.timeframe === timeframe) return;
-    if (!target.isComposed) {
-      setCharts(
-        charts.map((chart, chartIndex) =>
-          chartIndex === index ? { ...chart, timeframe } : chart,
-        ),
-      );
-      return;
-    }
-    setOptimizing(true);
-    setUploadError(null);
-    try {
-      const file = await composeTradeChart(
-        target.sourceFile,
-        target.compositionCrop ?? DEFAULT_CROP,
-        target.capturePreset,
-        instrument,
-        timeframe,
-        date,
-      );
-      revokeChartUrl(target.url);
-      setCharts(
-        charts.map((chart, chartIndex) =>
-          chartIndex === index
-            ? {
-                ...chart,
-                file,
-                url: createChartUrl(file),
-                timeframe,
-                instrumentSymbol: instrument,
-              }
-            : chart,
-        ),
-      );
-    } catch {
-      setUploadError("This chart timeframe could not be updated.");
-    } finally {
-      setOptimizing(false);
-    }
-  }
-
-  async function changeExistingTimeframe(index: number, timeframe: string) {
-    const target = existingCrops[index];
-    if (!target || target.timeframe === timeframe) return;
-    setOptimizing(true);
-    setUploadError(null);
-    try {
-      const sourceFile = await loadExistingSource(target);
-      const composed = await composeTradeChart(
-        sourceFile,
-        target.compositionCrop ?? target,
-        target.capturePreset,
-        instrument,
-        timeframe,
-        date,
-      );
-      const replacementFile = new File([composed], `${target.id}.webp`, {
-        type: "image/webp",
-        lastModified: composed.lastModified,
-      });
-      revokeChartUrl(target.url);
-      setExistingCharts(
-        existingCrops.map((chart, chartIndex) =>
-          chartIndex === index
-            ? {
-                ...chart,
-                ...DEFAULT_CROP,
-                replacementFile,
-                sourceFile,
-                url: createChartUrl(replacementFile),
-                timeframe,
-                instrumentSymbol: instrument,
-              }
-            : chart,
-        ),
-      );
-    } catch {
-      setUploadError("This chart timeframe could not be updated.");
-    } finally {
-      setOptimizing(false);
-    }
-  }
-
-  async function changeInstrument(nextInstrument: string) {
+  function changeInstrument(nextInstrument: string) {
     if (nextInstrument === instrument) return;
-    if (!charts.length && !existingCrops.length) {
-      setInstrument(nextInstrument);
-      return;
-    }
-    setOptimizing(true);
-    setUploadError(null);
-    try {
-      const preparedExisting = await Promise.all(
-        existingCrops.map(async (chart) => {
-          const sourceFile = await loadExistingSource(chart);
-          const composed = await composeTradeChart(
-            sourceFile,
-            chart.compositionCrop ?? chart,
-            chart.capturePreset,
-            nextInstrument,
-            chart.timeframe,
-            date,
-          );
-          return {
-            replacementFile: new File([composed], `${chart.id}.webp`, {
-              type: "image/webp",
-              lastModified: composed.lastModified,
-            }),
-            sourceFile,
-          };
-        }),
-      );
-      const preparedNew = await Promise.all(
-        charts.map(async (chart) =>
-          chart.isComposed
-            ? await composeTradeChart(
-                chart.sourceFile,
-                chart.compositionCrop ?? DEFAULT_CROP,
-                chart.capturePreset,
-                nextInstrument,
-                chart.timeframe,
-                date,
-              )
-            : null,
-        ),
-      );
-      setExistingCharts(
-        existingCrops.map((chart, index) => {
-          revokeChartUrl(chart.url);
-          const prepared = preparedExisting[index]!;
-          return {
-            ...chart,
-            ...DEFAULT_CROP,
-            ...prepared,
-            url: createChartUrl(prepared.replacementFile),
-            instrumentSymbol: nextInstrument,
-          };
-        }),
-      );
-      setCharts(
-        charts.map((chart, index) => {
-          const file = preparedNew[index];
-          if (!file) return { ...chart, instrumentSymbol: nextInstrument };
-          revokeChartUrl(chart.url);
-          return {
-            ...chart,
-            file,
-            url: createChartUrl(file),
-            instrumentSymbol: nextInstrument,
-          };
-        }),
-      );
-      setInstrument(nextInstrument);
-    } catch {
-      setUploadError("The chart instrument could not be updated.");
-    } finally {
-      setOptimizing(false);
-    }
+    setInstrument(nextInstrument);
+    setExistingCharts(
+      existingCrops.map((chart) => ({
+        ...chart,
+        instrumentSymbol: nextInstrument,
+      })),
+    );
   }
   const cropItem =
     cropTarget?.kind === "new"
       ? charts[cropTarget.index]
         ? {
-            src: charts[cropTarget.index].url,
-            crop:
-              charts[cropTarget.index].compositionCrop ??
-              charts[cropTarget.index].crop,
+            src: charts[cropTarget.index].sourceUrl,
+            crop: charts[cropTarget.index].compositionCrop ?? DEFAULT_CROP,
             preset: charts[cropTarget.index].capturePreset,
             allowTrim: true,
           }
@@ -624,13 +415,10 @@ export function TradeForm({
       if (!target) return;
       setOptimizing(true);
       try {
-        const file = await composeTradeChart(
+        const file = await cropTradeChart(
           target.sourceFile,
           crop,
           target.capturePreset,
-          instrument,
-          target.timeframe,
-          date,
         );
         revokeChartUrl(target.url);
         const next = charts.map((item, index) =>
@@ -639,9 +427,6 @@ export function TradeForm({
                 ...item,
                 file,
                 url: createChartUrl(file),
-                instrumentSymbol: instrument,
-                isComposed: true,
-                crop: DEFAULT_CROP,
                 compositionCrop: crop,
                 cropApplied: true,
               }
@@ -665,14 +450,9 @@ export function TradeForm({
       setOptimizing(true);
       try {
         const sourceFile = await loadExistingSource(target);
-        const composed = await composeTradeChart(
-          sourceFile,
-          crop,
-          target.capturePreset,
-          instrument,
-          target.timeframe,
-          date,
-        );
+        const composed = await (
+          target.isComposed ? recomposeTradeChart : cropTradeChart
+        )(sourceFile, crop, target.capturePreset);
         const replacementFile = new File([composed], `${target.id}.webp`, {
           type: "image/webp",
           lastModified: composed.lastModified,
@@ -686,7 +466,6 @@ export function TradeForm({
                   replacementFile,
                   sourceFile,
                   url: createChartUrl(replacementFile),
-                  instrumentSymbol: instrument,
                   compositionCrop: crop,
                   ...DEFAULT_CROP,
                 }
@@ -712,7 +491,7 @@ export function TradeForm({
         action={action}
         noValidate
         onSubmit={(event) => {
-          if (charts.some((chart) => !chart.isComposed)) {
+          if (charts.some((chart) => !chart.cropApplied)) {
             event.preventDefault();
             setUploadError("Frame every manual chart before saving the trade.");
           }
@@ -752,24 +531,14 @@ export function TradeForm({
           type="hidden"
           name="imageMeta"
           value={JSON.stringify(
-            charts.map(
-              ({
-                contextId,
-                timeframe,
-                instrumentSymbol,
-                capturePreset,
-                isComposed,
-                crop,
-              }) => ({
-                contextId,
-                imageType: legacyTypeFor(contextId),
-                timeframe,
-                instrumentSymbol,
-                capturePreset,
-                isComposed,
-                ...crop,
-              }),
-            ),
+            charts.map(({ contextId, timeframe, capturePreset }) => ({
+              contextId,
+              imageType: legacyTypeFor(contextId),
+              timeframe,
+              instrumentSymbol: instrument,
+              capturePreset,
+              isComposed: false,
+            })),
           )}
         />
         <input
@@ -836,10 +605,14 @@ export function TradeForm({
                   key={chart.id}
                   className="overflow-hidden rounded-lg border border-border bg-surface"
                 >
-                  <TradeChartImage
-                    image={{ signed_url: chart.url, ...chart }}
+                  <ChartCanvas
+                    image={{
+                      signed_url: chart.url,
+                      is_composed: chart.isComposed,
+                      capture_preset: chart.capturePreset,
+                    }}
                     alt={`Existing chart ${index + 1}`}
-                    interactive={false}
+                    className="aspect-[4/3]"
                   />
                   <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1fr_1fr_auto]">
                     <Select
@@ -865,12 +638,25 @@ export function TradeForm({
                     </Select>
                     <Select
                       aria-label={`Timeframe for existing chart ${index + 1}`}
-                      value={chart.timeframe}
+                      value={
+                        isKnownTimeframe(chart.timeframe) ? chart.timeframe : ""
+                      }
                       disabled={optimizing}
                       onChange={(event) =>
-                        void changeExistingTimeframe(index, event.target.value)
+                        setExistingCharts(
+                          existingCrops.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, timeframe: event.target.value }
+                              : item,
+                          ),
+                        )
                       }
                     >
+                      {isKnownTimeframe(chart.timeframe) ? null : (
+                        <option value="" disabled>
+                          Timeframe
+                        </option>
+                      )}
                       {TIMEFRAMES.map((timeframe) => (
                         <option key={timeframe}>{timeframe}</option>
                       ))}
@@ -897,25 +683,15 @@ export function TradeForm({
                 className="overflow-hidden rounded-lg border border-border bg-surface"
               >
                 <div className="relative">
-                  <TradeChartImage
-                    image={{ signed_url: chart.url, ...chart.crop }}
+                  <ChartCanvas
+                    image={{
+                      signed_url: chart.url,
+                      is_composed: false,
+                      capture_preset: chart.capturePreset,
+                    }}
                     alt={`Chart ${index + 1}`}
-                    interactive={false}
-                    frameAspect={
-                      chart.isComposed
-                        ? chart.capturePreset === "standard"
-                          ? "1:1"
-                          : "4:3"
-                        : chart.capturePreset === "wide"
-                          ? "16:9"
-                          : "4:3"
-                    }
+                    className="aspect-[4/3]"
                   />
-                  {chart.isComposed && chart.instrumentSymbol !== instrument ? (
-                    <span className="absolute left-2 top-2 z-10 rounded border border-negative/50 bg-background/95 px-2 py-1 text-xs font-semibold text-negative">
-                      Instrument conflict: {chart.instrumentSymbol}
-                    </span>
-                  ) : null}
                   <button
                     type="button"
                     aria-label={`Remove chart ${index + 1}`}
@@ -947,10 +723,17 @@ export function TradeForm({
                     ))}
                   </Select>
                   <Select
+                    aria-label={`Timeframe for chart ${index + 1}`}
                     value={chart.timeframe}
                     disabled={optimizing}
                     onChange={(event) =>
-                      void changeNewChartTimeframe(index, event.target.value)
+                      setCharts(
+                        charts.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, timeframe: event.target.value }
+                            : item,
+                        ),
+                      )
                     }
                   >
                     {TIMEFRAMES.map((timeframe) => (
@@ -960,7 +743,7 @@ export function TradeForm({
                   <Select
                     aria-label={`Preset for chart ${index + 1}`}
                     value={chart.capturePreset}
-                    disabled={chart.isComposed}
+                    disabled={chart.cropApplied}
                     onChange={(event) =>
                       setCharts(
                         charts.map((item, itemIndex) =>
@@ -1056,7 +839,7 @@ export function TradeForm({
               <Select
                 value={instrument}
                 disabled={optimizing}
-                onChange={(event) => void changeInstrument(event.target.value)}
+                onChange={(event) => changeInstrument(event.target.value)}
               >
                 {instruments.map((item) => (
                   <option key={item.id} value={item.symbol}>
@@ -1071,7 +854,7 @@ export function TradeForm({
                 type="date"
                 max={`${zonedNow.year}-${zonedNow.month}-${zonedNow.day}`}
                 value={date}
-                onChange={(event) => void changeTradeDate(event.target.value)}
+                onChange={(event) => setDate(event.target.value)}
                 disabled={optimizing}
                 required
               />

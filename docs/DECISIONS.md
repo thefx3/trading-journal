@@ -2,6 +2,14 @@
 
 Newest first. Add an entry only when the reason is not obvious from the code.
 
+## 2026-12-28 — Chart titles are HTML, not pixels
+
+New charts are stored cropped, without title, date or margins (`is_composed = false`). Symbol, timeframe and date come from the trade, so editing them never rewrites a file. The 101 charts stored before this keep their white bands (`is_composed = true`): `ChartCanvas` hides them, nothing was migrated. Reframing one must keep the bands, because `save_trade_bundle` does not update `is_composed`.
+
+Charts are assumed to have a white background: it is blended away, and inverted in dark mode.
+
+The desktop journal highlights the lowest timeframe (the entry); the mobile feed and profile grid start with the highest. The "Other" timeframe was removed; a stored one shows no label and is never the main chart.
+
 ## 2026-12-28 — Browser extension retired
 
 Risknote no longer integrates with the Trading Journal Capture extension. Removed: "Paste session", messaging with the extension, and automatic symbol/timeframe/preset detection from its PNG metadata and file names. Charts are now imported manually and framed in the app; files exported by the extension are treated like any other image.

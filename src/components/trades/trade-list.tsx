@@ -4,7 +4,7 @@ import { SESSION_LABELS } from "@/lib/trading/config";
 import type { Trade } from "@/types/database";
 import { JournalModeMarker } from "./journal-mode";
 import { RValue } from "./result";
-import { TradeChartImage } from "./trade-chart-image";
+import { ChartCanvas } from "./chart-shot";
 
 export function TradeList({ trades }: { trades: Trade[]; timezone?: string }) {
   if (!trades.length)
@@ -34,10 +34,11 @@ export function TradeList({ trades }: { trades: Trade[]; timezone?: string }) {
             <div className="flex min-w-0 items-center gap-3">
               {trade.images[0]?.signed_url ? (
                 <span className="block w-16 shrink-0 overflow-hidden rounded-lg border border-primary/10 bg-surface-raised">
-                  <TradeChartImage
+                  <ChartCanvas
                     image={trade.images[0]}
                     alt="Chart"
-                    interactive={false}
+                    sizes="64px"
+                    className="aspect-[4/3]"
                   />
                 </span>
               ) : (

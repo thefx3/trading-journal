@@ -1,8 +1,5 @@
-import Link from "next/link";
 import { MobileTradeMedia } from "@/components/mobile/trade-media";
-import { JournalModeMarker } from "@/components/trades/journal-mode";
-import { RValue } from "@/components/trades/result";
-import { SESSION_LABELS } from "@/lib/trading/config";
+import { TradePostHeader } from "@/components/trades/trade-post-header";
 import type { Trade } from "@/types/database";
 
 export function MobileTradeCard({
@@ -12,35 +9,14 @@ export function MobileTradeCard({
   trade: Trade;
   href: string;
 }) {
-  const direction = trade.direction
-    ? `${trade.direction[0].toUpperCase()}${trade.direction.slice(1)}`
-    : "—";
   return (
-    <article className="border-y border-border bg-background sm:border-x">
-      <Link
-        href={href}
-        className="flex min-w-0 items-center gap-2.5 px-3 py-3.5"
-      >
-        <JournalModeMarker mode={trade.journal_mode} />
-        <p className="min-w-0 flex-1 truncate text-sm">
-          <strong className="font-semibold">{trade.instrument.symbol}</strong>
-          <span className="mx-1.5 text-subtle">·</span>
-          <span className="text-secondary">{direction}</span>
-          <span className="mx-1.5 text-subtle">·</span>
-          <span className="text-muted">{SESSION_LABELS[trade.session]}</span>
-        </p>
-        <RValue
-          value={Number(trade.realized_r ?? 0)}
-          className="shrink-0 text-xl font-semibold"
-        />
-      </Link>
-      {trade.images.some((image) => image.signed_url) ? (
-        <MobileTradeMedia images={trade.images} />
-      ) : (
-        <div className="grid aspect-[4/3] place-items-center bg-chart-frame text-sm text-subtle">
-          No chart
-        </div>
-      )}
+    <article className="min-w-0 border-y border-border bg-surface sm:border-x">
+      <TradePostHeader trade={trade} href={href} compact />
+      <MobileTradeMedia
+        images={trade.images}
+        symbol={trade.instrument.symbol}
+        date={trade.trade_date}
+      />
     </article>
   );
 }

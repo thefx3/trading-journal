@@ -188,31 +188,34 @@ export function WeeklyFeed({
           <section
             key={date}
             data-feed-date={date}
-            className="scroll-mt-44 border-b border-border/70 py-5 first:pt-2 lg:scroll-mt-28"
+            className="scroll-mt-44 py-3 first:pt-2 lg:scroll-mt-28"
           >
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <h2 className="text-sm font-semibold text-foreground">
+            <div
+              className={cn(
+                "flex items-center justify-between gap-3",
+                dayTrades.length
+                  ? "mb-3 pt-2"
+                  : "rounded-[10px] border border-dashed border-border px-5 py-4",
+              )}
+            >
+              <h2 className="text-[15px] font-semibold text-foreground">
                 {format(day, "EEEE")}
                 <span className="ml-2 font-normal text-muted">
                   {format(day, "d MMMM")}
                 </span>
               </h2>
-              <span className="text-xs text-subtle">
+              <span className="text-[13px] text-muted">
                 {dayTrades.length || "No"} trade
                 {dayTrades.length === 1 ? "" : "s"}
               </span>
             </div>
             {dayTrades.length ? (
-              <div className="divide-y divide-border/60">
+              <div className="grid min-w-0 gap-5">
                 {dayTrades.map((trade) => (
                   <FeedCard key={trade.id} trade={trade} />
                 ))}
               </div>
-            ) : (
-              <div className="grid min-h-24 place-items-center rounded-lg border border-dashed border-border/70 text-sm text-subtle">
-                No trades
-              </div>
-            )}
+            ) : null}
           </section>
         ))}
       </div>

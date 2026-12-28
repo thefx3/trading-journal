@@ -7,7 +7,8 @@ import { useMemo } from "react";
 import { MobileModeTabs } from "./mode-tabs";
 import { useMobileMode } from "./use-mobile-mode";
 import { RValue } from "@/components/trades/result";
-import { TradeChartImage } from "@/components/trades/trade-chart-image";
+import { ChartCanvas } from "@/components/trades/chart-shot";
+import { outcomeOf, timeframeLabel } from "@/lib/trading/charts";
 import { mobileModeHref, type MobileMode } from "@/lib/trading/mobile";
 import { buildProfileMonths } from "@/lib/trading/profile";
 import { cn } from "@/lib/utils";
@@ -124,8 +125,8 @@ export function MobileProfileGrid({
             </h2>
             <div
               className={cn(
-                "grid grid-cols-3 gap-px",
-                compact ? "bg-background" : "bg-border/80",
+                "grid auto-rows-[132px] grid-cols-3 gap-px border-y border-border sm:auto-rows-[220px]",
+                compact ? "bg-background" : "bg-border",
               )}
             >
               {month.days.map((date) => {
@@ -139,67 +140,59 @@ export function MobileProfileGrid({
                   (sum, trade) => sum + Number(trade.realized_r ?? 0),
                   0,
                 );
-                const content = (
-                  <>
-                    {image?.signed_url ? (
-                      <TradeChartImage
-                        image={image}
-                        alt={`${format(parseISO(date), "d MMMM")} chart`}
-                        frameAspect="1:1"
-                        sizes="(max-width: 768px) 33vw, 240px"
-                        className="rounded-none"
-                        interactive={false}
-                      />
-                    ) : (
-                      <div className="aspect-square bg-surface" />
-                    )}
-                    <span className="absolute left-1.5 top-1.5 rounded-md bg-background/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground backdrop-blur">
-                      {format(parseISO(date), "d")}
-                    </span>
-                    {dayTrades.length ? (
-                      <>
-                        <span
-                          className={cn(
-                            "absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-mono text-xs font-bold text-white",
-                            dayR > 0
-                              ? "bg-emerald-600"
-                              : dayR < 0
-                                ? "bg-red-600"
-                                : "bg-zinc-700",
-                          )}
-                        >
-                          {dayR > 0 ? "+" : ""}
-                          {Number(dayR.toFixed(1))}R
-                        </span>
-                        {dayTrades.length > 1 ? (
-                          <span className="absolute right-1.5 top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary">
-                            {dayTrades.length}
-                          </span>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </>
-                );
-                return dayTrades.length ? (
+                const day = format(parseISO(date), "d");
+                const fullDate = format(parseISO(date), "d MMMM yyyy");
+                if (!firstTrade)
+                  return (
+                    <div
+                      key={date}
+                      aria-label={`${fullDate}, no trades`}
+                      className="min-w-0 bg-background px-2.5 py-[9px] font-mono text-xs font-medium text-muted"
+                    >
+                      {day}
+                    </div>
+                  );
+                const timeframe = image ? timeframeLabel(image.timeframe) : "";
+                const symbol = firstTrade.instrument.symbol;
+                const result = `${dayR > 0 ? "+" : ""}${Number(dayR.toFixed(1))}R`;
+                return (
                   <Link
                     key={date}
                     href={mobileModeHref(`/journal/${date}`, mode)}
-                    aria-label={`${format(parseISO(date), "d MMMM yyyy")}, ${dayTrades.length} trades`}
+                    aria-label={`${fullDate}, ${[symbol, timeframe].filter(Boolean).join(" ")}, ${result}, ${dayTrades.length} trade${dayTrades.length === 1 ? "" : "s"}`}
                     className={cn(
-                      "relative aspect-square min-w-0 overflow-hidden bg-chart-frame transition-opacity active:opacity-80",
+                      "flex min-w-0 flex-col overflow-hidden bg-surface-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary active:bg-control-hover",
                       compact && "ring-1 ring-inset ring-border",
                     )}
                   >
-                    {content}
+                    <span className="flex items-baseline justify-between gap-1 px-2.5 pt-[9px] text-xs">
+                      <span className="font-mono font-bold">{day}</span>
+                      <span className="truncate font-medium text-muted">
+                        {symbol}
+                        {dayTrades.length > 1 ? (
+                          <span className="ml-1 font-bold text-primary">
+                            +{dayTrades.length - 1}
+                          </span>
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className="flex min-h-0 flex-1 px-2 py-[5px]">
+                      {image?.signed_url ? (
+                        <ChartCanvas
+                          image={image}
+                          alt=""
+                          sizes="(max-width: 768px) 33vw, 240px"
+                        />
+                      ) : null}
+                    </span>
+                    <span
+                      data-outcome={outcomeOf(Number(dayR.toFixed(1)))}
+                      className="outcome flex h-[26px] shrink-0 items-center justify-between px-2.5 font-mono text-xs font-medium"
+                    >
+                      <span>{timeframe}</span>
+                      <b className="text-[13px] font-bold">{result}</b>
+                    </span>
                   </Link>
-                ) : (
-                  <div
-                    key={date}
-                    aria-label={`${format(parseISO(date), "d MMMM yyyy")}, no trades`}
-                    className="relative aspect-square min-w-0 overflow-hidden bg-surface"
-                  >
-                    {content}
-                  </div>
                 );
               })}
             </div>

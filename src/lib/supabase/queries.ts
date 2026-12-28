@@ -185,9 +185,15 @@ export async function getMobileProfileTrades(): Promise<Trade[]> {
   if (imagesResult.error) throw imagesResult.error;
 
   const firstImageByTrade = new Map<string, TradeImage>();
-  for (const image of (imagesResult.data ?? []) as unknown as TradeImage[])
-    if (!firstImageByTrade.has(image.trade_id))
+  // The grid shows the highest timeframe; on a tie, the first position.
+  for (const image of (imagesResult.data ?? []) as unknown as TradeImage[]) {
+    const current = firstImageByTrade.get(image.trade_id);
+    if (
+      !current ||
+      compareTimeframesDescending(image.timeframe, current.timeframe) < 0
+    )
       firstImageByTrade.set(image.trade_id, image);
+  }
   const images = [...firstImageByTrade.values()];
   const paths = images.map((image) => image.storage_path);
   const urls = await createSignedUrlMap(supabase, "trade-charts", paths);

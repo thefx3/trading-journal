@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { TradeChartImage } from "@/components/trades/trade-chart-image";
+import { ChartShot } from "@/components/trades/chart-shot";
+import { chartAlt, orderTradeCharts } from "@/lib/trading/charts";
 import { cn } from "@/lib/utils";
 import type { TradeImage } from "@/types/database";
 
@@ -13,17 +13,28 @@ function scrollToImage(
   behavior: ScrollBehavior = "smooth",
 ) {
   if (!container) return;
-  container.scrollTo({ left: container.clientWidth * index, behavior });
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  container.scrollTo({
+    left: container.clientWidth * index,
+    behavior: calm ? "auto" : behavior,
+  });
 }
 
 function imageIndex(container: HTMLDivElement) {
   return Math.round(container.scrollLeft / Math.max(container.clientWidth, 1));
 }
 
-export function MobileTradeMedia({ images }: { images: TradeImage[] }) {
-  const visible = images.filter(
-    (image): image is TradeImage & { signed_url: string } =>
-      Boolean(image.signed_url),
+export function MobileTradeMedia({
+  images,
+  symbol,
+  date,
+}: {
+  images: TradeImage[];
+  symbol: string;
+  date: string;
+}) {
+  const visible = orderTradeCharts(
+    images.filter((image) => Boolean(image.signed_url)),
   );
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
@@ -53,7 +64,6 @@ export function MobileTradeMedia({ images }: { images: TradeImage[] }) {
 
   function showImage(index: number) {
     const next = Math.min(Math.max(index, 0), visible.length - 1);
-    setActive(next);
     scrollToImage(inlineCarouselRef.current, next);
     if (open) scrollToImage(modalCarouselRef.current, next);
   }
@@ -66,52 +76,69 @@ export function MobileTradeMedia({ images }: { images: TradeImage[] }) {
 
   return (
     <>
-      <div className="relative overflow-hidden bg-chart-frame">
+      <div className="relative border-t border-border">
         <div
           ref={inlineCarouselRef}
           onScroll={(event) => setActive(imageIndex(event.currentTarget))}
-          className="flex aspect-square snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {visible.map((image, index) => (
-            <button
-              key={image.id}
-              type="button"
-              aria-label={`Enlarge chart ${index + 1} of ${visible.length}`}
-              onClick={() => openAt(index)}
-              className="grid min-w-full snap-center place-items-center overflow-hidden bg-chart-frame text-left"
-            >
-              <TradeChartImage
-                image={image}
-                alt={`${image.timeframe} trade chart`}
-                label={image.timeframe}
-                sizes="(max-width: 1024px) 100vw, 700px"
-                frameAspect={
-                  image.capture_preset === "standard" ? "1:1" : "4:3"
-                }
-                className="rounded-none border-0"
-                interactive={false}
-              />
-            </button>
-          ))}
+          {visible.map((image, index) => {
+            const alt = chartAlt(symbol, image.timeframe, date);
+            return (
+              <button
+                key={image.id}
+                type="button"
+                aria-label={`Enlarge ${alt}`}
+                onClick={() => openAt(index)}
+                className="block h-[392px] w-full shrink-0 snap-start snap-always text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:h-[560px]"
+              >
+                <ChartShot
+                  image={image}
+                  alt={alt}
+                  sizes="(max-width: 1024px) 100vw, 700px"
+                  className={cn(
+                    "h-full",
+                    visible.length > 1 ? "pb-[46px]" : "pb-4",
+                  )}
+                />
+              </button>
+            );
+          })}
         </div>
-        {active > 0 ? (
-          <CarouselButton
-            direction="previous"
-            onClick={() => showImage(active - 1)}
-          />
-        ) : null}
-        {active < visible.length - 1 ? (
-          <CarouselButton
-            direction="next"
-            onClick={() => showImage(active + 1)}
-          />
-        ) : null}
         {visible.length > 1 ? (
-          <CarouselDots
-            count={visible.length}
-            active={active}
-            onSelect={showImage}
-          />
+          <>
+            {active > 0 ? (
+              <InlineButton
+                direction="previous"
+                onClick={() => showImage(active - 1)}
+              />
+            ) : null}
+            <div className="absolute inset-x-12 bottom-0 flex h-11 items-center justify-center">
+              {visible.map((image, index) => (
+                <button
+                  key={image.id}
+                  type="button"
+                  aria-label={`Show chart ${index + 1} of ${visible.length}`}
+                  aria-pressed={active === index}
+                  onClick={() => showImage(index)}
+                  className="grid h-11 place-items-center px-[3px]"
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full bg-border transition-all",
+                      active === index && "w-[18px] bg-primary",
+                    )}
+                  />
+                </button>
+              ))}
+            </div>
+            {active < visible.length - 1 ? (
+              <InlineButton
+                direction="next"
+                onClick={() => showImage(active + 1)}
+              />
+            ) : null}
+          </>
         ) : null}
       </div>
 
@@ -136,14 +163,13 @@ export function MobileTradeMedia({ images }: { images: TradeImage[] }) {
               >
                 <div
                   onClick={(event) => event.stopPropagation()}
-                  className="relative aspect-square w-[calc(100vw-1.5rem)] max-w-[calc(100dvh-8rem)]"
+                  className="w-[calc(100vw-1.5rem)] max-w-[calc(100dvh-8rem)]"
                 >
-                  <Image
-                    src={image.signed_url}
-                    alt={`${image.timeframe} trade chart`}
-                    fill
+                  <ChartShot
+                    image={image}
+                    alt={chartAlt(symbol, image.timeframe, date)}
                     sizes="100vw"
-                    className="object-contain"
+                    className="aspect-square px-3"
                   />
                 </div>
               </div>
@@ -152,7 +178,6 @@ export function MobileTradeMedia({ images }: { images: TradeImage[] }) {
           {active > 0 ? (
             <CarouselButton
               direction="previous"
-              modal
               onClick={(event) => {
                 event.stopPropagation();
                 showImage(active - 1);
@@ -162,7 +187,6 @@ export function MobileTradeMedia({ images }: { images: TradeImage[] }) {
           {active < visible.length - 1 ? (
             <CarouselButton
               direction="next"
-              modal
               onClick={(event) => {
                 event.stopPropagation();
                 showImage(active + 1);
@@ -195,41 +219,37 @@ export function MobileTradeMedia({ images }: { images: TradeImage[] }) {
   );
 }
 
-function CarouselDots({
-  count,
-  active,
-  onSelect,
+/** Sits below the chart, never over it. */
+function InlineButton({
+  direction,
+  onClick,
 }: {
-  count: number;
-  active: number;
-  onSelect: (index: number) => void;
+  direction: "previous" | "next";
+  onClick: () => void;
 }) {
+  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
   return (
-    <div className="flex h-7 items-center justify-center gap-1.5 border-t border-border/70 bg-surface">
-      {Array.from({ length: count }, (_, index) => (
-        <button
-          key={index}
-          type="button"
-          aria-label={`Open chart ${index + 1}`}
-          aria-pressed={active === index}
-          onClick={() => onSelect(index)}
-          className={cn(
-            "h-1.5 w-1.5 rounded-full bg-subtle/55 transition-all",
-            active === index && "w-4 bg-primary",
-          )}
-        />
-      ))}
-    </div>
+    <button
+      type="button"
+      aria-label={`${direction === "previous" ? "Previous" : "Next"} chart`}
+      onClick={onClick}
+      className={cn(
+        "absolute bottom-0 grid h-11 w-11 place-items-center rounded-full text-primary focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary",
+        direction === "previous" ? "left-1" : "right-1",
+      )}
+    >
+      <span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface">
+        <Icon className="h-4 w-4" />
+      </span>
+    </button>
   );
 }
 
 function CarouselButton({
   direction,
-  modal = false,
   onClick,
 }: {
   direction: "previous" | "next";
-  modal?: boolean;
   onClick: React.MouseEventHandler<HTMLButtonElement>;
 }) {
   const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
@@ -240,9 +260,7 @@ function CarouselButton({
       onClick={onClick}
       className={cn(
         "absolute top-1/2 z-20 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur transition hover:bg-black/65",
-        direction === "previous" ? "left-2" : "right-2",
-        modal && direction === "previous" && "left-3",
-        modal && direction === "next" && "right-3",
+        direction === "previous" ? "left-3" : "right-3",
       )}
     >
       <Icon className="h-5 w-5" />

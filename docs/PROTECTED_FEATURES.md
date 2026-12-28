@@ -21,7 +21,7 @@ Changing any behaviour below needs the user's explicit approval.
 
 ## Features
 
-Journal (weekly feed, day view, mode comparison) · mobile feed · calendar · trades list and filters · trade create/edit/delete · chart import, framing and re-composition · playbook · profile grid · image contexts · preferences and themes · storage usage and orphan cleanup · email/password sign-in · installable PWA.
+Journal (weekly feed, day view, mode comparison) · mobile feed · calendar · trades list and filters · trade create/edit/delete · chart import and framing · playbook · profile grid · image contexts · preferences and themes · storage usage and orphan cleanup · email/password sign-in · installable PWA.
 
 A selected timeframe filter matches trades that have **every** selected timeframe.
 

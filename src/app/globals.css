@@ -42,6 +42,8 @@
   --positive: #3eb978;
   --negative: #e05f65;
   --chart-frame: #111213;
+  --chart-blend: screen;
+  --chart-filter: invert(1) hue-rotate(180deg);
   color-scheme: dark;
 }
 .light {
@@ -62,6 +64,8 @@
   --positive: #178a52;
   --negative: #bd2932;
   --chart-frame: #f5f5f3;
+  --chart-blend: multiply;
+  --chart-filter: none;
   color-scheme: light;
 }
 
@@ -216,6 +220,35 @@ textarea {
     background: color-mix(in srgb, var(--negative) 13%, var(--surface));
     color: var(--negative);
     box-shadow: inset 3px 0 0 var(--negative);
+  }
+  /* Charts have a white background: blending drops it onto the panel colour.
+     Never add opacity, transform, z-index or isolation between a .chart-ink
+     image and the background of its container. */
+  .chart-ink {
+    mix-blend-mode: var(--chart-blend);
+    filter: var(--chart-filter);
+  }
+  .timeframe-badge {
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+    color: color-mix(in srgb, var(--primary) 85%, var(--foreground));
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .outcome {
+    background: var(--surface-raised);
+    color: var(--muted);
+  }
+  .outcome[data-outcome="win"] {
+    background: color-mix(in srgb, var(--positive) 12%, var(--surface));
+    color: color-mix(in srgb, var(--positive) 80%, var(--foreground));
+  }
+  .outcome[data-outcome="loss"] {
+    background: color-mix(in srgb, var(--negative) 12%, var(--surface));
+    color: color-mix(in srgb, var(--negative) 85%, var(--foreground));
   }
   .chart-caption {
     border-top: 1px solid #27272a;

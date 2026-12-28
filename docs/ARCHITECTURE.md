@@ -26,8 +26,8 @@ Mobile and desktop are separate component trees on some pages (`lg:hidden` / `hi
 ## Chart images
 
 1. `trade-form.tsx` takes PNG/JPEG/WebP files and `optimizeTradeChart` shrinks them.
-2. The user frames each chart; `composeTradeChart` renders a white card with `SYMBOL | TIMEFRAME` above and the date below. Standard: 4:3 chart in 1200×1200. Wide: 16:9 chart in 1200×900.
-3. Changing date, instrument or timeframe re-renders the image. For saved charts, `extractCapturedChart` first recovers the chart area from the stored composition. Older browser-extension captures share this layout, so this code is required for them.
+2. The user frames each chart; `cropTradeChart` stores the framed area only: no title, date or margins (`is_composed = false`).
+3. Symbol, timeframe and date are HTML, so changing them never touches a file. Older charts (`is_composed = true`) have a title and a date in white bands: `ChartCanvas` hides them, and `extractCapturedChart` + `recomposeTradeChart` reframe them with blank bands.
 
 ## PWA
 

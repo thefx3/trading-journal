@@ -217,7 +217,7 @@ export function ImageCropEditor({
             <p className="text-xs text-muted">
               {preset === "wide" ? "Wide 16:9" : "Standard 4:3"} final frame.
               Drag the orange edges to crop, then zoom or move the chart. Empty
-              space stays white.
+              space is removed.
             </p>
           </div>
           <button

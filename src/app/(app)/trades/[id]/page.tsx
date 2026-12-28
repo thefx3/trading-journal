@@ -102,6 +102,8 @@ export default async function TradePage({
           {trade.images.length ? (
             <FeedImageGallery
               images={trade.images}
+              symbol={trade.instrument.symbol}
+              date={trade.trade_date}
               variant="detail"
               tradeId={id}
             />

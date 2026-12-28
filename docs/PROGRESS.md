@@ -4,7 +4,9 @@ Updated 2026-12-28.
 
 **Goal:** make Risknote standalone, lean and easy to develop with Claude Code and Codex.
 
-**Current task:** none. The cleanup is complete on the local branch `chore/standalone-cleanup`, not pushed.
+**Current task:** trade post redesign, done on the local branch `feat/trade-post-redesign`, not committed; the user reviews it with real data.
+
+**Previous task:** The cleanup is complete on the local branch `chore/standalone-cleanup`, not pushed.
 
 ## Done
 

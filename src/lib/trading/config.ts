@@ -44,11 +44,13 @@ export const TIMEFRAMES = [
   "5min",
   "3min",
   "1min",
-  "Other",
 ] as const;
 const TIMEFRAME_PRIORITY = new Map<string, number>(
   TIMEFRAMES.map((timeframe, index) => [timeframe.toLowerCase(), index]),
 );
+export function isKnownTimeframe(timeframe: string) {
+  return TIMEFRAME_PRIORITY.has(timeframe.toLowerCase());
+}
 export function compareTimeframesDescending(a: string, b: string) {
   return (
     (TIMEFRAME_PRIORITY.get(a.toLowerCase()) ?? TIMEFRAMES.length) -

@@ -1,14 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { deleteTradeImage } from "@/app/actions/trades";
-import { TradeChartImage } from "@/components/trades/trade-chart-image";
+import { TradeShots } from "@/components/journal/trade-shots";
+import { ChartShot } from "@/components/trades/chart-shot";
+import { chartAlt } from "@/lib/trading/charts";
 import type { TradeImage } from "@/types/database";
 
 const MODAL_PAGE_SIZE = 3;
-const PREVIEW_PAGE_SIZE = 4;
 const labels = {
   htf_analysis: "HTF Analysis",
   setup: "Context",
@@ -24,22 +24,21 @@ function contextLabel(image: TradeImage) {
 
 export function FeedImageGallery({
   images,
+  symbol,
+  date,
   variant = "feed",
   tradeId,
 }: {
   images: TradeImage[];
+  symbol: string;
+  date: string;
   variant?: "feed" | "detail";
   tradeId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pageStart, setPageStart] = useState(0);
   const [modalPageSize, setModalPageSize] = useState(MODAL_PAGE_SIZE);
-  const [previewStart, setPreviewStart] = useState(0);
   const visible = images.slice(pageStart, pageStart + modalPageSize);
-  const previewImages = images.slice(
-    previewStart,
-    previewStart + PREVIEW_PAGE_SIZE,
-  );
   const previous = () =>
     setPageStart((value) => Math.max(0, value - modalPageSize));
   const next = () =>
@@ -119,79 +118,23 @@ export function FeedImageGallery({
                 onClick={() => openAt(index)}
                 className="block w-full cursor-zoom-in text-left"
               >
-                <TradeChartImage
+                <ChartShot
                   image={image}
-                  alt={`${contextLabel(image)} ${image.timeframe} chart`}
+                  alt={chartAlt(symbol, image.timeframe, date)}
                   sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 35vw"
-                  frameAspect={
-                    image.capture_preset === "standard" ? "1:1" : "4:3"
-                  }
-                  className="rounded-none"
-                  interactive={false}
+                  className="aspect-[6/5]"
                 />
               </button>
             </figure>
           ))}
         </div>
       ) : (
-        <div className="relative mt-4 w-full">
-          {previewStart > 0 ? (
-            <button
-              type="button"
-              aria-label="Previous preview charts"
-              onClick={() =>
-                setPreviewStart((value) =>
-                  Math.max(0, value - PREVIEW_PAGE_SIZE),
-                )
-              }
-              className="absolute left-2 top-1/2 z-10 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-md border border-border bg-background/90 shadow-sm transition hover:bg-control-hover"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-          ) : null}
-          <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-4">
-            {previewImages.map((image, index) => (
-              <button
-                key={image.id}
-                type="button"
-                aria-label={`Open ${contextLabel(image)} chart`}
-                className="block w-full cursor-zoom-in overflow-hidden rounded-lg border border-border text-left"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  openAt(previewStart + index);
-                }}
-              >
-                <TradeChartImage
-                  image={image}
-                  alt={`${contextLabel(image)} chart`}
-                  frameAspect={
-                    image.capture_preset === "standard" ? "1:1" : "4:3"
-                  }
-                  interactive={false}
-                />
-              </button>
-            ))}
-          </div>
-          {previewStart + PREVIEW_PAGE_SIZE < images.length ? (
-            <button
-              type="button"
-              aria-label="Next preview charts"
-              onClick={() =>
-                setPreviewStart((value) =>
-                  Math.min(
-                    Math.floor((images.length - 1) / PREVIEW_PAGE_SIZE) *
-                      PREVIEW_PAGE_SIZE,
-                    value + PREVIEW_PAGE_SIZE,
-                  ),
-                )
-              }
-              className="absolute right-2 top-1/2 z-10 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-md border border-border bg-background/90 shadow-sm transition hover:bg-control-hover"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          ) : null}
-        </div>
+        <TradeShots
+          images={images}
+          symbol={symbol}
+          date={date}
+          onOpen={openAt}
+        />
       )}
       {open ? (
         <div
@@ -220,19 +163,13 @@ export function FeedImageGallery({
           >
             {visible.map((image) => (
               <figure key={image.id} className="min-w-0">
-                <div className="relative mx-auto aspect-[4/3] max-h-[72vh] w-full overflow-hidden bg-chart-frame shadow-xl">
-                  <Image
-                    src={image.signed_url!}
-                    alt={`${contextLabel(image)} chart`}
-                    fill
-                    sizes="(max-width: 640px) 92vw, 32vw"
-                    className="object-contain"
-                    priority
-                  />
-                </div>
-                <figcaption className="mt-2 text-center text-xs font-medium text-secondary">
-                  {image.timeframe}
-                </figcaption>
+                <ChartShot
+                  image={image}
+                  alt={chartAlt(symbol, image.timeframe, date)}
+                  sizes="(max-width: 640px) 92vw, 32vw"
+                  priority
+                  className="mx-auto aspect-[6/5] max-h-[72vh] shadow-xl"
+                />
               </figure>
             ))}
           </div>
