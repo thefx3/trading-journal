@@ -38,6 +38,47 @@ export function parseTimeframeFilter(value?: string) {
   ];
 }
 
+/** URL keys of the trade filters, as shown on the Trades and Journal pages. */
+export type TradeFilters = Partial<
+  Record<
+    | "mode"
+    | "instrument"
+    | "direction"
+    | "result"
+    | "session"
+    | "validity"
+    | "execution"
+    | "timeframes"
+    | "dateRange"
+    | "dateValue",
+    string
+  >
+>;
+
+const DATE_LENGTHS: Record<string, number> = { day: 10, month: 7, year: 4 };
+
+export function filterTrades(trades: Trade[], filters: TradeFilters) {
+  const timeframes = parseTimeframeFilter(filters.timeframes);
+  const dateLength = DATE_LENGTHS[filters.dateRange ?? "day"] ?? 10;
+  // A date being typed is ignored until it is complete.
+  const date =
+    filters.dateValue?.length === dateLength ? filters.dateValue : undefined;
+  return trades.filter(
+    (trade) =>
+      (!filters.mode ||
+        filters.mode === "all" ||
+        trade.journal_mode === filters.mode) &&
+      (!filters.instrument || trade.instrument.symbol === filters.instrument) &&
+      (!filters.direction || trade.direction === filters.direction) &&
+      (!filters.session || trade.session === filters.session) &&
+      (!filters.validity || trade.setup_validity === filters.validity) &&
+      (!filters.execution || trade.execution_quality === filters.execution) &&
+      matchesResultFilter(trade, filters.result) &&
+      matchesTimeframeFilter(trade, timeframes) &&
+      (!date || trade.trade_date.startsWith(date)),
+  );
+}
+
 export function matchesTimeframeFilter(
   trade: Trade,
   selected: readonly string[],

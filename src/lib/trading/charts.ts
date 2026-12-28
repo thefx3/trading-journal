@@ -4,9 +4,18 @@ import { compareTimeframesDescending, isKnownTimeframe } from "./config";
 
 type OrderableChart = Pick<TradeImage, "timeframe" | "image_type" | "context">;
 
-/** "15min" → "15m". Retired or unknown timeframes have no label. */
+const LONG_UNITS: Record<string, string> = {
+  M: "month",
+  W: "week",
+  D: "day",
+  H: "h",
+};
+
+/** "15min" → "15 min", "1D" → "1 day". Retired timeframes have no label. */
 export function timeframeLabel(timeframe: string) {
-  return isKnownTimeframe(timeframe) ? timeframe.replace(/min$/i, "m") : "";
+  if (!isKnownTimeframe(timeframe)) return "";
+  const [, count, unit] = /^(\d+)(.+)$/.exec(timeframe)!;
+  return `${count} ${LONG_UNITS[unit] ?? unit.toLowerCase()}`;
 }
 
 function isEntryChart(image: OrderableChart) {
@@ -30,6 +39,11 @@ export function orderTradeCharts<T extends OrderableChart>(images: T[]): T[] {
   );
   const main = candidates.findLast(isEntryChart) ?? lowest;
   return [...sorted.filter((image) => image !== main), main];
+}
+
+/** The entry chart, or the only one there is. */
+export function mainChart<T extends OrderableChart>(images: T[]) {
+  return orderTradeCharts(images).at(-1);
 }
 
 export function chartAlt(symbol: string, timeframe: string, date: string) {

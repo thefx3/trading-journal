@@ -2,13 +2,29 @@
 
 Newest first. Add an entry only when the reason is not obvious from the code.
 
+## 2026-12-28 — Journal order and chart size
+
+The desktop feed runs from the oldest day to the latest, because the week panel beside it runs from Monday to Sunday: scrolling and the panel now move the same way. The mobile home and the other lists stay newest first.
+
+Charts are enlarged to the area that is drawn. It is measured in the browser when an image loads, so existing charts benefit and no stored file is rewritten. Nothing drawn is cropped: a chart shaped differently from its card keeps some space on one side.
+
+## 2026-12-28 — Épure design
+
+The user rejected themed and decorative directions and chose a quiet, minimal one with small touches of blue and red. Rules are in `DESIGN.md`.
+
+- The entry chart is shown first everywhere. It used to be the highest timeframe on mobile and in the profile.
+- The desktop journal is one feed of traded days, all the charts of each trade included. Days and weeks without a trade are not in it: the week arrows skip them.
+- The weekly result counts Live trades only. When every mode is shown, the R of a day in the week list counts its live trades only; the calendar keeps the sum of what it displays, as before.
+- "Hide empty days" is the existing `compact_profile` column.
+- The theme button left the top bar; the setting stays in Settings, where Sign out now is too.
+
 ## 2026-12-28 — Chart titles are HTML, not pixels
 
 New charts are stored cropped, without title, date or margins (`is_composed = false`). Symbol, timeframe and date come from the trade, so editing them never rewrites a file. The 101 charts stored before this keep their white bands (`is_composed = true`): `ChartCanvas` hides them, nothing was migrated. Reframing one must keep the bands, because `save_trade_bundle` does not update `is_composed`.
 
 Charts are assumed to have a white background: it is blended away, and inverted in dark mode.
 
-The desktop journal highlights the lowest timeframe (the entry); the mobile feed and profile grid start with the highest. The "Other" timeframe was removed; a stored one shows no label and is never the main chart.
+The "Other" timeframe was removed; a stored one shows no label and is never the main chart.
 
 ## 2026-12-28 — Browser extension retired
 

@@ -1,35 +1,30 @@
 "use client";
 
 import { useActionState } from "react";
-import { Trash2 } from "lucide-react";
 import {
   cleanupOrphanedCharts,
   type StorageCleanupState,
 } from "@/app/actions/storage";
 import { Button } from "@/components/ui/button";
+import { FormMessage } from "@/components/ui/message";
 
-const initialState: StorageCleanupState = { status: "idle" };
+const INITIAL_STATE: StorageCleanupState = { status: "idle" };
 
 export function StorageCleanup() {
   const [state, action, pending] = useActionState(
     cleanupOrphanedCharts,
-    initialState,
+    INITIAL_STATE,
   );
   return (
-    <div className="shrink-0">
-      <form action={action}>
-        <Button type="submit" variant="outline" disabled={pending}>
-          <Trash2 className="h-4 w-4" />
-          {pending ? "Checking..." : "Clean unused files"}
-        </Button>
-      </form>
+    <form action={action} className="mt-2 flex flex-wrap items-center gap-x-6">
+      <Button disabled={pending}>
+        {pending ? "Checking…" : "Clean unused files"}
+      </Button>
       {state?.message ? (
-        <p
-          className={`mt-2 text-xs ${state.status === "error" ? "text-danger" : "text-muted"}`}
-        >
+        <FormMessage tone={state.status === "error" ? "error" : "neutral"}>
           {state.message}
-        </p>
+        </FormMessage>
       ) : null}
-    </div>
+    </form>
   );
 }

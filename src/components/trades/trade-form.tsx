@@ -1,16 +1,15 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus, SlidersHorizontal, X } from "lucide-react";
 import { saveTrade } from "@/app/actions/trades";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { JournalModeSelector } from "./journal-mode";
-import {
-  isKnownTimeframe,
-  SESSION_LABELS,
-  TIMEFRAMES,
-} from "@/lib/trading/config";
+import { ChoiceGroup } from "@/components/ui/choice-group";
+import { Row } from "@/components/ui/field";
+import { FormMessage } from "@/components/ui/message";
+import { TextSelect } from "@/components/ui/text-select";
+import { mainChart } from "@/lib/trading/charts";
+import { JOURNAL_MODES, SESSION_LABELS } from "@/lib/trading/config";
+import { countLabel } from "@/lib/trading/format";
 import { cn } from "@/lib/utils";
 import {
   extractCapturedChart,
@@ -31,12 +30,12 @@ import type {
   Trade,
   SetupValidity,
 } from "@/types/database";
+import { type CapturePreset, ChartFormCard } from "./chart-form-card";
 import {
   DEFAULT_CROP,
   ImageCropEditor,
   type CropState,
 } from "./image-crop-editor";
-import { ChartCanvas } from "./chart-shot";
 
 type Chart = {
   file: File;
@@ -45,7 +44,7 @@ type Chart = {
   url: string;
   contextId: string;
   timeframe: string;
-  capturePreset: "standard" | "wide";
+  capturePreset: CapturePreset;
   cropApplied: boolean;
   compositionCrop?: CropState;
 };
@@ -56,7 +55,7 @@ type ExistingCrop = CropState & {
   contextId: string;
   timeframe: string;
   instrumentSymbol: string;
-  capturePreset: "standard" | "wide";
+  capturePreset: CapturePreset;
   isComposed: boolean;
   replacementFile?: File;
   sourceFile?: File;
@@ -75,43 +74,22 @@ const EXECUTION_ERRORS: readonly [ExecutionError, string][] = [
   ["extra_trade", "Extra trade"],
   ["other", "Other"],
 ];
-function ChoiceField({
-  label,
+const MODE_CHOICES = (["live", "study", "practice"] as const).map((value) => ({
   value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: readonly (readonly [string, string])[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <fieldset>
-      <legend className="mb-2 text-[13px] font-medium text-foreground">
-        {label}
-      </legend>
-      <div className="grid grid-cols-2 gap-2">
-        {options.map(([option, text]) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={value === option}
-            onClick={() => onChange(option)}
-            className={cn(
-              "h-10 rounded-md border text-sm transition",
-              value === option
-                ? "border-primary/60 bg-primary/10 text-primary"
-                : "border-border bg-control/30 text-muted hover:bg-control-hover",
-            )}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+  label: JOURNAL_MODES[value].label,
+}));
+const DIRECTIONS = [
+  { value: "long", label: "Long" },
+  { value: "short", label: "Short" },
+] as const;
+const VALIDITIES = [
+  { value: "valid", label: "Valid" },
+  { value: "invalid", label: "Invalid" },
+] as const;
+const EXECUTIONS = [
+  { value: "good", label: "Good" },
+  { value: "bad", label: "Bad" },
+] as const;
 
 export function TradeForm({
   instruments,
@@ -217,7 +195,6 @@ export function TradeForm({
     index: number;
   } | null>(null);
   const objectUrls = useRef(new Set<string>());
-  const isStudy = mode === "study";
   const selectedInstrument = instruments.find(
     (item) => item.symbol === instrument,
   );
@@ -241,11 +218,17 @@ export function TradeForm({
     [],
   );
 
-  function setCharts(next: Chart[]) {
-    setChartsState(next);
+  /** The input holds what is submitted: a file choice replaces its content. */
+  function syncFileInput(next: Chart[]) {
     const transfer = new DataTransfer();
     next.forEach((chart) => transfer.items.add(chart.file));
     if (fileInput.current) fileInput.current.files = transfer.files;
+  }
+
+  function setCharts(next: Chart[]) {
+    setChartsState(next);
+    syncFileInput(next);
+    setUploadError(null);
   }
 
   function setExistingCharts(next: ExistingCrop[]) {
@@ -271,7 +254,11 @@ export function TradeForm({
   }
 
   async function addFiles(files: FileList | null) {
-    if (!files || optimizing) return;
+    if (!files) return;
+    if (optimizing) {
+      syncFileInput(charts);
+      return;
+    }
     const available = Math.max(
       0,
       MAX_CHARTS - (trade?.images.length ?? 0) - charts.length,
@@ -282,7 +269,7 @@ export function TradeForm({
       setUploadError(
         `Only ${available} chart slot${available === 1 ? " is" : "s are"} available. Remove charts or select fewer files.`,
       );
-      if (fileInput.current) fileInput.current.value = "";
+      syncFileInput(charts);
       return;
     }
     if (
@@ -293,12 +280,12 @@ export function TradeForm({
       setUploadError(
         "Charts must be PNG, JPEG or WebP and no larger than 10 MB.",
       );
-      if (fileInput.current) fileInput.current.value = "";
+      syncFileInput(charts);
       return;
     }
     setOptimizing(true);
     setUploadError(null);
-    if (fileInput.current) fileInput.current.value = "";
+    syncFileInput(charts);
     try {
       const additions: Chart[] = [];
       for (const source of selected) {
@@ -330,9 +317,6 @@ export function TradeForm({
     setCharts(charts.filter((_, itemIndex) => itemIndex !== index));
   }
 
-  function changeMode(nextMode: JournalMode) {
-    setMode(nextMode);
-  }
   function changeExecutionQuality(next: ExecutionQuality) {
     setExecutionQuality(next);
     if (next === "good") setExecutionError(null);
@@ -384,6 +368,34 @@ export function TradeForm({
       })),
     );
   }
+  function updateChart(index: number, changes: Partial<Chart>) {
+    setCharts(
+      charts.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, ...changes } : item,
+      ),
+    );
+  }
+  function updateExistingChart(index: number, changes: Partial<ExistingCrop>) {
+    setExistingCharts(
+      existingCrops.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, ...changes } : item,
+      ),
+    );
+  }
+  const orderable = (key: string, contextId: string, timeframe: string) => ({
+    key,
+    timeframe,
+    image_type: legacyTypeFor(contextId),
+  });
+  const entryKey = mainChart([
+    ...existingCrops.map((chart) =>
+      orderable(chart.id, chart.contextId, chart.timeframe),
+    ),
+    ...charts.map((chart) =>
+      orderable(chart.sourceUrl, chart.contextId, chart.timeframe),
+    ),
+  ])?.key;
+  const chartCount = existingCrops.length + charts.length;
   const cropItem =
     cropTarget?.kind === "new"
       ? charts[cropTarget.index]
@@ -391,7 +403,6 @@ export function TradeForm({
             src: charts[cropTarget.index].sourceUrl,
             crop: charts[cropTarget.index].compositionCrop ?? DEFAULT_CROP,
             preset: charts[cropTarget.index].capturePreset,
-            allowTrim: true,
           }
         : null
       : cropTarget
@@ -404,7 +415,6 @@ export function TradeForm({
                 existingCrops[cropTarget.index].compositionCrop ??
                 existingCrops[cropTarget.index],
               preset: existingCrops[cropTarget.index].capturePreset,
-              allowTrim: true,
             }
           : null
         : null;
@@ -496,7 +506,7 @@ export function TradeForm({
             setUploadError("Frame every manual chart before saving the trade.");
           }
         }}
-        className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]"
+        className="grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_400px]"
       >
         <input type="hidden" name="tradeId" value={trade?.id ?? ""} />
         <input
@@ -575,19 +585,75 @@ export function TradeForm({
             ),
           )}
         />
-        <section className="surface p-5 sm:p-6">
-          <div className="mb-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider">
-              Charts
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Add up to 6 PNG, JPEG or WebP charts.
-            </p>
-          </div>
-          <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-primary/20 bg-primary/[0.025] text-muted transition hover:border-primary/45 hover:bg-primary/[0.055] hover:text-primary">
-            <ImagePlus className="mb-3 h-6 w-6" />
-            <span className="text-sm font-medium">Upload charts</span>
-            <span className="mt-1 text-xs">10 MB maximum each</span>
+        <section
+          aria-label="Charts"
+          className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          {existingCrops.map((chart, index) => (
+            <ChartFormCard
+              key={chart.id}
+              name={`existing chart ${index + 1}`}
+              image={{
+                signed_url: chart.url,
+                is_composed: chart.isComposed,
+                capture_preset: chart.capturePreset,
+              }}
+              contextId={chart.contextId}
+              contexts={contextsFor(chart.contextId)}
+              timeframe={chart.timeframe}
+              entry={chart.id === entryKey}
+              disabled={optimizing}
+              onContextChange={(contextId) =>
+                updateExistingChart(index, { contextId })
+              }
+              onTimeframeChange={(timeframe) =>
+                updateExistingChart(index, { timeframe })
+              }
+              onAdjust={() => void openExistingCrop(index)}
+            />
+          ))}
+          {charts.map((chart, index) => (
+            <ChartFormCard
+              key={chart.sourceUrl}
+              name={`chart ${index + 1}`}
+              image={{
+                signed_url: chart.url,
+                is_composed: false,
+                capture_preset: chart.capturePreset,
+              }}
+              contextId={chart.contextId}
+              contexts={contextsFor(chart.contextId)}
+              timeframe={chart.timeframe}
+              entry={chart.sourceUrl === entryKey}
+              disabled={optimizing}
+              onContextChange={(contextId) => updateChart(index, { contextId })}
+              onTimeframeChange={(timeframe) =>
+                updateChart(index, { timeframe })
+              }
+              onPresetChange={
+                chart.cropApplied
+                  ? undefined
+                  : (capturePreset) => updateChart(index, { capturePreset })
+              }
+              onAdjust={() => setCropTarget({ kind: "new", index })}
+              onRemove={() => removeChart(index)}
+            />
+          ))}
+          {/* Always rendered: this input carries the new files on submit. */}
+          <label
+            className={cn(
+              "drop-zone relative px-4",
+              chartCount ? "min-h-44" : "col-span-full min-h-72",
+              chartCount >= MAX_CHARTS && "sr-only",
+            )}
+          >
+            <span className="font-medium">
+              {chartCount ? "Add charts" : "Upload charts"}
+            </span>
+            <span className="text-sm text-muted">
+              PNG, JPEG or WebP, 10 MB each,{" "}
+              {countLabel(Math.max(0, MAX_CHARTS - chartCount), "slot")} left
+            </span>
             <input
               ref={fileInput}
               className="sr-only"
@@ -595,360 +661,156 @@ export function TradeForm({
               name="charts"
               accept="image/png,image/jpeg,image/webp"
               multiple
+              tabIndex={chartCount >= MAX_CHARTS ? -1 : undefined}
               onChange={(event) => addFiles(event.target.files)}
             />
           </label>
-          {existingCrops.length ? (
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {existingCrops.map((chart, index) => (
-                <div
-                  key={chart.id}
-                  className="overflow-hidden rounded-lg border border-border bg-surface"
-                >
-                  <ChartCanvas
-                    image={{
-                      signed_url: chart.url,
-                      is_composed: chart.isComposed,
-                      capture_preset: chart.capturePreset,
-                    }}
-                    alt={`Existing chart ${index + 1}`}
-                    className="aspect-[4/3]"
-                  />
-                  <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1fr_1fr_auto]">
-                    <Select
-                      aria-label={`Context for existing chart ${index + 1}`}
-                      value={chart.contextId}
-                      disabled={optimizing}
-                      onChange={(event) =>
-                        setExistingCharts(
-                          existingCrops.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, contextId: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    >
-                      {contextsFor(chart.contextId).map((context) => (
-                        <option key={context.id} value={context.id}>
-                          {context.name}
-                          {context.archived ? " (Archived)" : ""}
-                        </option>
-                      ))}
-                    </Select>
-                    <Select
-                      aria-label={`Timeframe for existing chart ${index + 1}`}
-                      value={
-                        isKnownTimeframe(chart.timeframe) ? chart.timeframe : ""
-                      }
-                      disabled={optimizing}
-                      onChange={(event) =>
-                        setExistingCharts(
-                          existingCrops.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, timeframe: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    >
-                      {isKnownTimeframe(chart.timeframe) ? null : (
-                        <option value="" disabled>
-                          Timeframe
-                        </option>
-                      )}
-                      {TIMEFRAMES.map((timeframe) => (
-                        <option key={timeframe}>{timeframe}</option>
-                      ))}
-                    </Select>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={optimizing}
-                      onClick={() => void openExistingCrop(index)}
-                    >
-                      <SlidersHorizontal className="h-4 w-4" />
-                      Adjust
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {charts.map((chart, index) => (
-              <div
-                key={chart.url}
-                className="overflow-hidden rounded-lg border border-border bg-surface"
-              >
-                <div className="relative">
-                  <ChartCanvas
-                    image={{
-                      signed_url: chart.url,
-                      is_composed: false,
-                      capture_preset: chart.capturePreset,
-                    }}
-                    alt={`Chart ${index + 1}`}
-                    className="aspect-[4/3]"
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Remove chart ${index + 1}`}
-                    onClick={() => removeChart(index)}
-                    className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
-                  <Select
-                    aria-label={`Context for chart ${index + 1}`}
-                    value={chart.contextId}
-                    onChange={(event) =>
-                      setCharts(
-                        charts.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, contextId: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  >
-                    {contextsFor(chart.contextId).map((context) => (
-                      <option key={context.id} value={context.id}>
-                        {context.name}
-                        {context.archived ? " (Archived)" : ""}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select
-                    aria-label={`Timeframe for chart ${index + 1}`}
-                    value={chart.timeframe}
-                    disabled={optimizing}
-                    onChange={(event) =>
-                      setCharts(
-                        charts.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, timeframe: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  >
-                    {TIMEFRAMES.map((timeframe) => (
-                      <option key={timeframe}>{timeframe}</option>
-                    ))}
-                  </Select>
-                  <Select
-                    aria-label={`Preset for chart ${index + 1}`}
-                    value={chart.capturePreset}
-                    disabled={chart.cropApplied}
-                    onChange={(event) =>
-                      setCharts(
-                        charts.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? {
-                                ...item,
-                                capturePreset: event.target.value as
-                                  "standard" | "wide",
-                                cropApplied: false,
-                              }
-                            : item,
-                        ),
-                      )
-                    }
-                  >
-                    <option value="standard">Standard</option>
-                    <option value="wide">Wide</option>
-                  </Select>
-                  <button
-                    type="button"
-                    aria-label={`Adjust chart ${index + 1}`}
-                    disabled={optimizing}
-                    onClick={() => setCropTarget({ kind: "new", index })}
-                    className="control-square cursor-pointer disabled:opacity-45"
-                  >
-                    <SlidersHorizontal className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
         </section>
-        <section className="surface p-5 sm:p-6">
-          <JournalModeSelector value={mode} onChange={changeMode} />
-          <section className="mt-6 rounded-xl border border-primary/10 bg-primary/[0.035] p-4">
-            <div className="mb-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wider">
-                Review
-              </h2>
-              <p className="mt-1 text-xs text-muted">
-                Classify the opportunity and the quality of your execution.
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <ChoiceField
-                label="Validity"
-                value={setupValidity}
-                options={[
-                  ["valid", "Valid"],
-                  ["invalid", "Invalid"],
-                ]}
-                onChange={(value) =>
-                  changeSetupValidity(value as SetupValidity)
-                }
-              />
-              <ChoiceField
-                label="Execution"
-                value={executionQuality}
-                options={[
-                  ["good", "Good"],
-                  ["bad", "Bad"],
-                ]}
-                onChange={(value) =>
-                  changeExecutionQuality(value as ExecutionQuality)
-                }
-              />
-            </div>
-            {executionQuality === "bad" ? (
-              <div className="mt-4">
-                <Field label="Primary execution error" hint="Required">
-                  <Select
-                    value={executionError ?? ""}
-                    onChange={(event) =>
-                      setExecutionError(event.target.value as ExecutionError)
-                    }
-                    required
-                  >
-                    <option value="" disabled>
-                      Choose a reason
-                    </option>
-                    {EXECUTION_ERRORS.map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-            ) : null}
-          </section>
-          <div className="mt-7 grid gap-5 sm:grid-cols-3">
-            <Field label="Instrument">
-              <Select
-                value={instrument}
-                disabled={optimizing}
-                onChange={(event) => changeInstrument(event.target.value)}
-              >
-                {instruments.map((item) => (
-                  <option key={item.id} value={item.symbol}>
-                    {item.symbol}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Market date">
-              <Input
-                name="tradeDate"
-                type="date"
-                max={`${zonedNow.year}-${zonedNow.month}-${zonedNow.day}`}
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-                disabled={optimizing}
-                required
-              />
-            </Field>
-            <Field label="Session">
-              <Select
-                name="session"
-                value={session}
+        <section aria-label="Trade">
+          <Row label="Mode" divided>
+            <ChoiceGroup
+              label="Mode"
+              options={MODE_CHOICES}
+              value={mode}
+              onChange={setMode}
+            />
+          </Row>
+          <Row label="Instrument" divided>
+            <TextSelect
+              aria-label="Instrument"
+              value={instrument}
+              disabled={optimizing}
+              onChange={(event) => changeInstrument(event.target.value)}
+            >
+              {instruments.map((item) => (
+                <option key={item.id} value={item.symbol}>
+                  {item.symbol}
+                </option>
+              ))}
+            </TextSelect>
+          </Row>
+          <Row label="Market date" divided>
+            <input
+              aria-label="Market date"
+              name="tradeDate"
+              type="date"
+              max={`${zonedNow.year}-${zonedNow.month}-${zonedNow.day}`}
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+              disabled={optimizing}
+              required
+              className="h-11 bg-transparent font-medium"
+            />
+          </Row>
+          <Row label="Session" divided>
+            <TextSelect
+              aria-label="Session"
+              name="session"
+              value={session}
+              onChange={(event) =>
+                setSession(event.target.value as typeof session)
+              }
+            >
+              {Object.entries(SESSION_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </TextSelect>
+          </Row>
+          <Row label="Direction" divided>
+            <ChoiceGroup
+              label="Direction"
+              options={DIRECTIONS}
+              value={direction}
+              onChange={setDirection}
+            />
+          </Row>
+          <Row label="Validity" divided>
+            <ChoiceGroup
+              label="Validity"
+              options={VALIDITIES}
+              value={setupValidity}
+              onChange={changeSetupValidity}
+            />
+          </Row>
+          <Row label="Execution" divided>
+            <ChoiceGroup
+              label="Execution"
+              options={EXECUTIONS}
+              value={executionQuality}
+              onChange={changeExecutionQuality}
+            />
+          </Row>
+          {executionQuality === "bad" ? (
+            <Row label="Main error" divided>
+              <TextSelect
+                aria-label="Main execution error"
+                value={executionError ?? ""}
                 onChange={(event) =>
-                  setSession(event.target.value as typeof session)
+                  setExecutionError(event.target.value as ExecutionError)
                 }
+                required
+                className={executionError ? undefined : "text-primary"}
               >
-                {Object.entries(SESSION_LABELS).map(([value, label]) => (
+                <option value="" disabled>
+                  Choose a reason
+                </option>
+                {EXECUTION_ERRORS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
-              </Select>
-            </Field>
-          </div>
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <div>
-              <span className="mb-2 block text-sm font-medium text-secondary">
-                Direction
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                {(["long", "short"] as const).map((value) => (
-                  <button
-                    type="button"
-                    key={value}
-                    onClick={() => setDirection(value)}
-                    className={cn(
-                      "h-10 rounded-md border text-sm font-semibold uppercase",
-                      direction === value
-                        ? value === "long"
-                          ? "border-emerald-700 bg-emerald-950/50 text-emerald-300"
-                          : "border-red-800 bg-red-950/40 text-red-300"
-                        : "border-border text-muted",
-                    )}
-                  >
-                    {value}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Field label="Realized R" hint="Result is derived automatically">
-              <Input
-                name="realizedR"
-                type="number"
-                step="0.1"
-                value={realized}
-                onChange={(event) => setRealized(Number(event.target.value))}
-                required
-              />
-            </Field>
-          </div>
-          <div className="mt-5">
-            <Field label="Notes">
-              <Textarea
-                name="notes"
-                defaultValue={trade?.notes ?? ""}
-                placeholder={
-                  isStudy
-                    ? "What did the historical price action teach you?"
-                    : "Liquidity sweep → MSS → FVG…"
-                }
-              />
-            </Field>
-          </div>
-          {state?.error || uploadError ? (
-            <p
-              role="alert"
-              className="form-error mt-5 rounded-lg p-3.5 text-sm font-medium"
-            >
-              {state?.error ?? uploadError}
-            </p>
+              </TextSelect>
+            </Row>
           ) : null}
-          <div className="mt-6 flex justify-end">
-            <Button
-              type="submit"
-              size="lg"
-              variant="primary"
-              disabled={pending || optimizing}
-              className="focus-visible:ring-primary/60"
-            >
-              {optimizing
-                ? "Optimizing charts…"
-                : pending
-                  ? "Saving…"
-                  : trade
-                    ? "Save changes"
-                    : `Save ${mode}`}
-            </Button>
-          </div>
+          <Row label="Realized R" divided>
+            <input
+              aria-label="Realized R"
+              name="realizedR"
+              type="number"
+              step="0.1"
+              value={realized}
+              onChange={(event) => setRealized(Number(event.target.value))}
+              required
+              className={cn(
+                "no-spinner h-14 w-28 bg-transparent text-right text-[26px] font-medium tracking-[-0.02em]",
+                realized > 0 && "text-positive",
+                realized < 0 && "text-negative",
+              )}
+            />
+          </Row>
+          <textarea
+            id="notes"
+            aria-label="Notes"
+            name="notes"
+            defaultValue={trade?.notes ?? ""}
+            placeholder={
+              mode === "study"
+                ? "What did the historical price action teach you?"
+                : "Write a note"
+            }
+            className="mt-4 block min-h-28 w-full scroll-mt-28 resize-y bg-transparent text-base leading-relaxed outline-none [field-sizing:content] placeholder:text-muted"
+          />
+          {state?.error || uploadError ? (
+            <FormMessage tone="error" className="mt-4">
+              {state?.error ?? uploadError}
+            </FormMessage>
+          ) : null}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={pending || optimizing}
+            className="mt-5 w-full"
+          >
+            {optimizing
+              ? "Optimizing charts…"
+              : pending
+                ? "Saving…"
+                : trade
+                  ? "Save changes"
+                  : `Save ${mode} trade`}
+          </Button>
         </section>
       </form>
       {cropItem ? (
@@ -956,7 +818,6 @@ export function TradeForm({
           src={cropItem.src}
           preset={cropItem.preset}
           initial={cropItem.crop}
-          allowTrim={cropItem.allowTrim}
           onApply={applyCrop}
           onCancel={() => setCropTarget(null)}
         />

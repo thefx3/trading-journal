@@ -1,17 +1,29 @@
 # Design
 
-Dense, quiet, data-first interface. Source of truth: `src/app/globals.css`.
+Quiet, minimal interface called "Épure": white or near-black page, thin lines, one accent colour, and the user's own charts as the only decoration. Source of truth: `src/app/globals.css`.
 
-- Use the semantic tokens (`background`, `surface`, `surface-raised`, `border`, `muted`, `subtle`, `primary`, `positive`, `negative`), not raw colours.
-- Mode colours `live`, `study`, `practice` always mean the journal mode.
+- Use the semantic tokens, not raw colours: `background`, `panel`, `foreground`, `muted`, `border`, `track`, `selection`.
+- Accent: `primary` for text and thin lines, `primary-solid` for filled controls with white text. It marks what is active or selected, and the one main action of a screen.
+- `positive` (green) and `negative` (red) are for results, errors and deletions only. `live`, `study` and `practice` always mean the journal mode.
 - Every screen supports dark and light themes and the `blue`, `sage` and `amber` palettes.
-- Reuse `src/components/ui/` and existing classes such as `.surface` before adding styles. Icons: `lucide-react`.
-- Interface text is in English. R values are shown in a monospace font with an explicit sign.
+- Choices look like text: `TextSelect` (dropdown), `ChoiceGroup` (thin underline on the active one), `TextPopover`. No visible box around them.
+- Reuse `src/components/ui/` and `layout/page.tsx` before adding styles. Icons: `lucide-react`, only for actions that a word would make heavier.
+- One font, Geist. Interface text is in English, with commas rather than dots or bars between items. Write R values with `formatR` or `RValue`.
 - Mobile starts at 390 px without horizontal scroll, and respects safe areas.
 
-## Trade posts and charts
+## Screens
 
-- One header per trade (`TradePostHeader`): symbol, direction · session · mode, date (desktop only), result in R. Charts have no title or date of their own.
-- Show charts with `ChartShot` (with its timeframe badge) or `ChartCanvas`. They never crop a chart, and they hide the bands of older files and the white background.
+- Desktop: top bar with the mode dropdown, five tabs, the market clock and "Add a trade". The mode is in the URL (`?mode=`) and the tabs carry it. Default: All on desktop, Live on mobile.
+- Desktop journal: one feed of every traded day, in the same order as the week panel: older above, recent below. It opens at the bottom, on the latest day; scroll up to go back. The panel on the left shows the week of the day being read, Monday to Sunday, and its result; it follows the scroll and jumps to a day, a week or a date.
+- Mobile home: one trade per screen. The month, its result and the week strip follow the scroll.
+- Mobile profile: always three posts per row, 3:4 like Instagram, with a band for date, symbol and result.
+
+## Trades and charts
+
+- One heading per trade (`TradeHeading`): symbol, direction, session, mode when it is not live, result. Charts have no title or date of their own.
+- The entry is the chart with the lowest timeframe (`mainChart`). It is the largest one on desktop and the first one shown on mobile, in the profile, in the calendar and in lists.
+- `TradeCharts` never uses more than two rows. Up to 3 charts: the entry beside the others. From 4: one other and the entry, then the rest.
+- Timeframes in lists and cards are small tags (`TimeframeTags`).
+- Show charts with `TradeCharts` (all at once), `ChartCarousel` (one at a time), `ChartLightbox` (full screen) or `ChartCanvas` (one image). They never crop a chart, and they hide the bands of older files, the white background and the blank space around the drawing, so that it fills its card.
 - Do not add `opacity`, `transform`, `filter`, `z-index` or `isolation` between a chart image and its panel: the white background would come back.
-- Desktop journal: the lowest timeframe (the entry) is highlighted. Mobile feed and profile grid: the highest timeframe comes first.
+- Playbook slides are shown as they are, without blending, because they may be in colour.

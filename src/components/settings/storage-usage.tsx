@@ -1,7 +1,7 @@
-import { HardDrive } from "lucide-react";
-import { Panel } from "@/components/ui/panel";
 import { StorageCleanup } from "@/components/settings/storage-cleanup";
+import { FormMessage } from "@/components/ui/message";
 import { calculateStorageEstimate } from "@/lib/storage/estimate";
+import { cn } from "@/lib/utils";
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -21,15 +21,22 @@ export function StorageUsage({
   imageCount: number;
   tradeCount: number;
 }) {
-  const unavailable = usedBytes == null;
-  const used = usedBytes ?? 0;
-  const remaining = Math.max(0, quotaBytes - used);
+  if (usedBytes == null)
+    return (
+      <>
+        <p className="text-muted">
+          Apply the latest Supabase migration to display storage usage.
+        </p>
+        <StorageCleanup />
+      </>
+    );
+  const remaining = Math.max(0, quotaBytes - usedBytes);
   const percentage = Math.min(
     100,
-    quotaBytes > 0 ? (used / quotaBytes) * 100 : 0,
+    quotaBytes > 0 ? (usedBytes / quotaBytes) * 100 : 0,
   );
   const estimate = calculateStorageEstimate(
-    used,
+    usedBytes,
     quotaBytes,
     imageCount,
     tradeCount,
@@ -42,55 +49,39 @@ export function StorageUsage({
         : null;
 
   return (
-    <Panel>
-      <div className="flex items-center gap-2">
-        <HardDrive className="h-4 w-4 text-primary" />
-        <h2 className="font-medium">Chart storage</h2>
+    <>
+      <p className="flex items-baseline justify-between gap-4">
+        <span>
+          <span className="font-medium">{formatBytes(remaining)} left</span>
+          <span className="text-muted">
+            , {formatBytes(usedBytes)} used of {formatBytes(quotaBytes)}
+          </span>
+        </span>
+        <span className="text-muted">{percentage.toFixed(1)}%</span>
+      </p>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-track">
+        <div
+          className={cn(
+            "h-full min-w-1 rounded-full",
+            warning ? "bg-negative" : "bg-primary-solid",
+          )}
+          style={{ width: `${percentage}%` }}
+        />
       </div>
-      {unavailable ? (
-        <p className="mt-4 text-sm leading-6 text-muted">
-          Apply the latest Supabase migration to display storage usage.
+      {estimate.estimatedImagesRemaining != null ? (
+        <p className="mt-3 text-muted">
+          Room for about{" "}
+          {estimate.estimatedImagesRemaining.toLocaleString("en")} charts or{" "}
+          {estimate.estimatedTradesRemaining?.toLocaleString("en") ?? "-"}{" "}
+          trades at your current average.
         </p>
-      ) : (
-        <>
-          <div className="mt-5 h-2 overflow-hidden rounded-full bg-control">
-            <div
-              className="h-full rounded-full bg-primary transition-[width]"
-              style={{ width: `${percentage}%` }}
-            />
-          </div>
-          <div className="mt-3 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-lg font-semibold">
-                {formatBytes(remaining)} remaining
-              </p>
-              <p className="mt-1 text-xs text-muted">
-                {formatBytes(used)} used of {formatBytes(quotaBytes)}
-              </p>
-            </div>
-            <span className="font-mono text-sm text-secondary">
-              {percentage.toFixed(1)}%
-            </span>
-          </div>
-          <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
-            {estimate.estimatedImagesRemaining != null ? (
-              <p className="max-w-xl text-xs leading-5 text-muted">
-                About {estimate.estimatedImagesRemaining.toLocaleString()}{" "}
-                charts or{" "}
-                {estimate.estimatedTradesRemaining?.toLocaleString() ?? "-"}{" "}
-                trades remaining at your current average.
-              </p>
-            ) : (
-              <span />
-            )}
-            <StorageCleanup />
-          </div>
-          {warning ? (
-            <p className="mt-3 text-sm font-medium text-danger">{warning}</p>
-          ) : null}
-        </>
-      )}
-      {unavailable ? <StorageCleanup /> : null}
-    </Panel>
+      ) : null}
+      {warning ? (
+        <FormMessage tone="error" className="mt-3">
+          {warning}
+        </FormMessage>
+      ) : null}
+      <StorageCleanup />
+    </>
   );
 }

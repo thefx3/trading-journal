@@ -1,5 +1,8 @@
 "use client";
+
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/message";
+
 export default function ErrorPage({
   error,
   reset,
@@ -8,17 +11,14 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   return (
-    <div className="grid min-h-[60vh] place-items-center text-center">
-      <div>
-        <p className="text-sm font-medium text-red-400">Something went wrong</p>
-        <h1 className="mt-2 text-2xl font-semibold">
-          Your data could not be loaded.
-        </h1>
-        <p className="mt-2 max-w-md text-sm text-zinc-600">{error.message}</p>
-        <Button className="mt-5" onClick={reset}>
-          Try again
-        </Button>
-      </div>
-    </div>
+    <EmptyState className="min-h-[60vh]">
+      <h1 className="text-2xl font-semibold text-foreground">
+        Your data could not be loaded.
+      </h1>
+      <p className="mx-auto mt-2 max-w-md">{error.message}</p>
+      <Button variant="primary" className="mt-5" onClick={reset}>
+        Try again
+      </Button>
+    </EmptyState>
   );
 }

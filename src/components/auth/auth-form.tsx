@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { signIn, signUp } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { FormMessage } from "@/components/ui/message";
 
 export function AuthForm() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -16,19 +17,13 @@ export function AuthForm() {
     undefined,
   );
   const state = mode === "login" ? loginState : signupState;
+  const pending = loginPending || signupPending;
   return (
-    <div className="surface ambient-panel w-full max-w-sm p-6 sm:p-8">
-      <div className="mb-8">
-        <div className="mb-5 grid h-10 w-10 place-items-center rounded-md border border-primary/20 bg-primary/[0.07] font-mono font-bold text-primary">
-          R
-        </div>
-        <h1 className="text-2xl font-semibold tracking-[-0.025em]">
-          {mode === "login" ? "Welcome back" : "Create your account"}
-        </h1>
-        <p className="mt-2 text-sm text-muted">
-          Your trading process, captured clearly.
-        </p>
-      </div>
+    <div className="w-full max-w-[340px]">
+      <p className="font-semibold tracking-[-0.02em]">Risknote</p>
+      <h1 className="mb-8 mt-6 text-[28px] font-semibold leading-tight tracking-[-0.03em]">
+        {mode === "login" ? "Welcome back" : "Create your account"}
+      </h1>
       <form
         action={mode === "login" ? loginAction : signupAction}
         className="grid gap-5"
@@ -48,40 +43,34 @@ export function AuthForm() {
           />
         </Field>
         {state?.error ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-900/60 bg-red-950/40 p-3 text-sm text-red-300"
-          >
-            {state.error}
-          </p>
+          <FormMessage tone="error">{state.error}</FormMessage>
         ) : null}
         {state?.message ? (
-          <p className="rounded-lg border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-300">
-            {state.message}
-          </p>
+          <FormMessage tone="success">{state.message}</FormMessage>
         ) : null}
         <Button
           type="submit"
-          size="lg"
           variant="primary"
-          disabled={loginPending || signupPending}
+          disabled={pending}
+          className="mt-2"
         >
-          {loginPending || signupPending
+          {pending
             ? "Please wait…"
             : mode === "login"
               ? "Sign in"
               : "Create account"}
         </Button>
       </form>
-      <button
+      <Button
         type="button"
-        className="mt-6 cursor-pointer text-sm text-muted transition hover:text-primary"
+        variant="quiet"
+        className="mt-3"
         onClick={() => setMode(mode === "login" ? "signup" : "login")}
       >
         {mode === "login"
           ? "New here? Create an account"
           : "Already have an account? Sign in"}
-      </button>
+      </Button>
     </div>
   );
 }

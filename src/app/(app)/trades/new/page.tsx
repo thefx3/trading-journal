@@ -1,10 +1,11 @@
-import { PageHeader } from "@/components/layout/page-header";
+import { Page } from "@/components/layout/page";
 import { TradeForm } from "@/components/trades/trade-form";
 import {
   getImageContexts,
   getInstruments,
   getJournalPreferences,
 } from "@/lib/supabase/queries";
+
 export default async function NewTradePage() {
   const [instruments, preferences, imageContexts] = await Promise.all([
     getInstruments(),
@@ -12,18 +13,12 @@ export default async function NewTradePage() {
     getImageContexts(),
   ]);
   return (
-    <>
-      <PageHeader
-        title="Add a trade"
-        description="Capture the charts, then record the occurrence."
-        showAddTrade={false}
-        preferences={preferences}
-      />
+    <Page title="Add a trade">
       <TradeForm
         instruments={instruments}
         imageContexts={imageContexts}
         timezone={preferences.timezone}
       />
-    </>
+    </Page>
   );
 }

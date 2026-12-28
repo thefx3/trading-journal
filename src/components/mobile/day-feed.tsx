@@ -1,83 +1,72 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
-import { MobileModeTabs } from "./mode-tabs";
-import { MobileTradeCard } from "./trade-card";
-import { useMobileMode } from "./use-mobile-mode";
+import { ModeFilterSelect } from "@/components/layout/mode-filter-select";
+import { MobileTradePost } from "@/components/mobile/trade-post";
 import { RValue } from "@/components/trades/result";
-import type { MobileMode } from "@/lib/trading/mobile";
+import { EmptyState } from "@/components/ui/message";
+import { useModeFilter } from "@/hooks/use-mode-filter";
+import { countLabel } from "@/lib/trading/format";
+import {
+  filterByMode,
+  MOBILE_MODE,
+  noTradeLabel,
+} from "@/lib/trading/mode-filter";
 import type { Trade } from "@/types/database";
 
 export function MobileDayFeed({
   date,
   trades,
-  initialMode,
 }: {
   date: string;
   trades: Trade[];
-  initialMode: MobileMode;
 }) {
   const router = useRouter();
-  const [mode, changeMode] = useMobileMode(initialMode);
-  const visible = useMemo(
-    () =>
-      mode === "all"
-        ? trades
-        : trades.filter((trade) => trade.journal_mode === mode),
-    [mode, trades],
-  );
+  const [mode] = useModeFilter(MOBILE_MODE);
+  const visible = filterByMode(trades, mode);
   const totalR = visible.reduce(
     (sum, trade) => sum + Number(trade.realized_r ?? 0),
     0,
   );
-
   return (
-    <div className="-mx-3 overflow-x-clip sm:-mx-5 lg:mx-auto lg:max-w-2xl">
-      <header className="border-b border-border/70 px-4 pb-4 pt-1">
-        <div className="mb-5 flex items-center gap-3">
-          <button
-            type="button"
-            aria-label="Go back"
-            onClick={() => router.back()}
-            className="control-square shrink-0"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
-              Daily journal
-            </p>
-            <h1 className="mt-0.5 truncate text-base font-semibold">
-              {format(parseISO(date), "EEEE d MMMM yyyy")}
-            </h1>
-          </div>
-          <div className="text-right">
-            <RValue value={totalR} className="text-xl font-semibold" />
-            <p className="text-[10px] text-muted">
-              {visible.length} trade{visible.length === 1 ? "" : "s"}
-            </p>
-          </div>
+    <>
+      <header className="border-b border-border px-5 pb-3 pt-1">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="-ml-1.5 flex h-11 items-center gap-1 text-muted"
+        >
+          <ChevronLeft aria-hidden className="size-4" />
+          Back
+        </button>
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="text-2xl font-semibold leading-tight tracking-[-0.03em]">
+            {format(parseISO(date), "EEE d MMMM yyyy")}
+          </h1>
+          <RValue value={totalR} className="text-[17px]" />
         </div>
-        <MobileModeTabs value={mode} onChange={changeMode} />
+        <div className="flex items-center justify-between text-muted">
+          <ModeFilterSelect fallback={MOBILE_MODE} />
+          {countLabel(visible.length, "trade")}
+        </div>
       </header>
       {visible.length ? (
-        <div className="grid gap-5 pt-4">
-          {visible.map((trade) => (
-            <MobileTradeCard
-              key={trade.id}
-              trade={trade}
-              href={`/trades/${trade.id}`}
-            />
+        <div className="divide-y divide-border">
+          {visible.map((trade, index) => (
+            <div key={trade.id} className="h-[min(560px,75dvh)]">
+              <MobileTradePost
+                trade={trade}
+                href={`/trades/${trade.id}`}
+                priority={index === 0}
+              />
+            </div>
           ))}
         </div>
       ) : (
-        <div className="mx-3 grid min-h-48 place-items-center rounded-xl border border-dashed border-border text-sm text-muted">
-          No {mode === "all" ? "" : `${mode} `}trades for this day
-        </div>
+        <EmptyState>{noTradeLabel(mode)} on this day</EmptyState>
       )}
-    </div>
+    </>
   );
 }

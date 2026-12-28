@@ -1,9 +1,11 @@
 "use client";
 
-import { Minus, Plus, RotateCcw, X } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
+import Image from "next/image";
+import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { TradeChartImage } from "./trade-chart-image";
+import { cn } from "@/lib/utils";
 
 export type CropState = {
   cropX: number;
@@ -46,14 +48,12 @@ export function ImageCropEditor({
   src,
   preset = "standard",
   initial = DEFAULT_CROP,
-  allowTrim = true,
   onApply,
   onCancel,
 }: {
   src: string;
   preset?: "standard" | "wide";
   initial?: CropState;
-  allowTrim?: boolean;
   onApply: (crop: CropState) => void;
   onCancel: () => void;
 }) {
@@ -197,195 +197,203 @@ export function ImageCropEditor({
     ...trim,
   };
   const edgeClass =
-    "absolute z-20 block rounded-sm border-2 border-zinc-900 bg-amber-400 shadow-sm";
+    "absolute z-20 block rounded-sm border-2 border-white bg-primary-solid shadow-sm";
   const horizontalCenter =
     trim.trimLeft + (100 - trim.trimLeft - trim.trimRight) / 2;
   const verticalCenter =
     trim.trimTop + (100 - trim.trimTop - trim.trimBottom) / 2;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Crop chart"
-      className="fixed inset-0 z-[110] grid place-items-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
-    >
-      <div className="w-full max-w-3xl overflow-hidden rounded-xl border border-border bg-surface-raised shadow-2xl">
-        <header className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-5">
-          <div>
-            <h2 className="font-semibold">Frame chart</h2>
-            <p className="text-xs text-muted">
-              {preset === "wide" ? "Wide 16:9" : "Standard 4:3"} final frame.
-              Drag the orange edges to crop, then zoom or move the chart. Empty
-              space is removed.
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Cancel crop"
-            onClick={onCancel}
-            className="control-square cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </header>
-        <div
-          ref={frameRef}
-          className={`relative mx-auto ${preset === "wide" ? "aspect-[16/9] max-w-[calc(65vh*16/9)]" : "aspect-[4/3] max-w-[calc(65vh*4/3)]"} w-full cursor-move touch-none overflow-hidden bg-white`}
-          onDoubleClick={reset}
-          onPointerDown={startDrag}
-          onPointerMove={moveImage}
-          onPointerUp={stopDrag}
-          onPointerCancel={stopDrag}
+    <Dialog.Root open onOpenChange={(open) => !open && onCancel()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[110] bg-black/60" />
+        <Dialog.Content
+          onInteractOutside={(event) => event.preventDefault()}
+          className="fixed left-1/2 top-1/2 z-[110] max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-card border border-border bg-background text-foreground outline-none"
         >
-          <TradeChartImage
-            image={{ signed_url: src, ...crop }}
-            alt="Chart crop preview"
-            interactive={false}
-            frameAspect={preset === "wide" ? "16:9" : "4:3"}
-          />
-          {allowTrim ? (
-            <>
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-white"
-                style={{ height: `${trim.trimTop}%` }}
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-white"
-                style={{ height: `${trim.trimBottom}%` }}
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute left-0 z-10 bg-white"
-                style={{
-                  top: `${trim.trimTop}%`,
-                  bottom: `${trim.trimBottom}%`,
-                  width: `${trim.trimLeft}%`,
-                }}
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute right-0 z-10 bg-white"
-                style={{
-                  top: `${trim.trimTop}%`,
-                  bottom: `${trim.trimBottom}%`,
-                  width: `${trim.trimRight}%`,
-                }}
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute z-10 border-2 border-dashed border-amber-400"
-                style={{
-                  inset: `${trim.trimTop}% ${trim.trimRight}% ${trim.trimBottom}% ${trim.trimLeft}%`,
-                }}
-              />
-              <button
-                type="button"
-                aria-label="Crop left edge"
-                className={`${edgeClass} h-12 w-3 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize`}
-                style={{ left: `${trim.trimLeft}%`, top: `${verticalCenter}%` }}
-                onPointerDown={(event) => startTrim(event, "left")}
-              />
-              <button
-                type="button"
-                aria-label="Crop right edge"
-                className={`${edgeClass} h-12 w-3 translate-x-1/2 -translate-y-1/2 cursor-ew-resize`}
-                style={{
-                  right: `${trim.trimRight}%`,
-                  top: `${verticalCenter}%`,
-                }}
-                onPointerDown={(event) => startTrim(event, "right")}
-              />
-              <button
-                type="button"
-                aria-label="Crop top edge"
-                className={`${edgeClass} h-3 w-12 -translate-x-1/2 -translate-y-1/2 cursor-ns-resize`}
-                style={{
-                  top: `${trim.trimTop}%`,
-                  left: `${horizontalCenter}%`,
-                }}
-                onPointerDown={(event) => startTrim(event, "top")}
-              />
-              <button
-                type="button"
-                aria-label="Crop bottom edge"
-                className={`${edgeClass} h-3 w-12 -translate-x-1/2 translate-y-1/2 cursor-ns-resize`}
-                style={{
-                  bottom: `${trim.trimBottom}%`,
-                  left: `${horizontalCenter}%`,
-                }}
-                onPointerDown={(event) => startTrim(event, "bottom")}
-              />
-            </>
-          ) : null}
+          <header className="flex items-start justify-between gap-4 px-5 py-4">
+            <div>
+              <Dialog.Title className="text-[17px] font-semibold">
+                Frame chart, {preset === "wide" ? "16:9" : "4:3"}
+              </Dialog.Title>
+              <Dialog.Description className="text-sm text-muted">
+                Drag the blue edges to crop, then zoom or move the chart. Empty
+                space is removed.
+              </Dialog.Description>
+            </div>
+            <Dialog.Close
+              aria-label="Cancel crop"
+              className="icon-button -mr-2"
+            >
+              <X aria-hidden className="size-4" />
+            </Dialog.Close>
+          </header>
           <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-25 [&>*]:border-zinc-500/50"
+            ref={frameRef}
+            className={cn(
+              "relative mx-auto w-full cursor-move touch-none overflow-hidden bg-white",
+              preset === "wide"
+                ? "aspect-[16/9] max-w-[calc(65vh*16/9)]"
+                : "aspect-[4/3] max-w-[calc(65vh*4/3)]",
+            )}
+            onDoubleClick={reset}
+            onPointerDown={startDrag}
+            onPointerMove={moveImage}
+            onPointerUp={stopDrag}
+            onPointerCancel={stopDrag}
           >
-            <span className="border-b border-r" />
-            <span className="border-b border-r" />
-            <span className="border-b" />
-            <span className="border-b border-r" />
-            <span className="border-b border-r" />
-            <span className="border-b" />
-            <span className="border-r" />
-            <span className="border-r" />
-            <span />
-          </div>
-        </div>
-        <footer className="flex flex-col gap-4 border-t border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="Zoom out"
-              onClick={() =>
-                setZoom((value) => Math.max(MIN_ZOOM, value - 0.1))
-              }
-              className="control-square cursor-pointer"
+            <div
+              className="absolute inset-0 will-change-transform"
+              style={{
+                transform: `translate(${position.x}%, ${position.y}%) scale(${zoom})`,
+              }}
             >
-              <Minus className="h-4 w-4" />
-            </button>
-            <input
-              aria-label="Zoom"
-              type="range"
-              min={MIN_ZOOM}
-              max={MAX_ZOOM}
-              step="0.01"
-              value={zoom}
-              onChange={(event) => setZoom(Number(event.target.value))}
-              className="w-40 accent-primary sm:w-52"
+              <Image
+                src={src}
+                alt="Chart crop preview"
+                fill
+                sizes="768px"
+                className="object-contain"
+              />
+            </div>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-white"
+              style={{ height: `${trim.trimTop}%` }}
             />
-            <span className="w-12 text-right text-xs tabular-nums text-muted">
-              {Math.round(zoom * 100)}%
-            </span>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-white"
+              style={{ height: `${trim.trimBottom}%` }}
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute left-0 z-10 bg-white"
+              style={{
+                top: `${trim.trimTop}%`,
+                bottom: `${trim.trimBottom}%`,
+                width: `${trim.trimLeft}%`,
+              }}
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute right-0 z-10 bg-white"
+              style={{
+                top: `${trim.trimTop}%`,
+                bottom: `${trim.trimBottom}%`,
+                width: `${trim.trimRight}%`,
+              }}
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute z-10 border-2 border-dashed border-primary-solid"
+              style={{
+                inset: `${trim.trimTop}% ${trim.trimRight}% ${trim.trimBottom}% ${trim.trimLeft}%`,
+              }}
+            />
             <button
               type="button"
-              aria-label="Zoom in"
-              onClick={() =>
-                setZoom((value) => Math.min(MAX_ZOOM, value + 0.1))
-              }
-              className="control-square cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={reset}>
-              <RotateCcw className="h-4 w-4" />
-              Reset
-            </Button>
-            <Button
+              aria-label="Crop left edge"
+              className={`${edgeClass} h-12 w-3 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize`}
+              style={{ left: `${trim.trimLeft}%`, top: `${verticalCenter}%` }}
+              onPointerDown={(event) => startTrim(event, "left")}
+            />
+            <button
               type="button"
-              className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/15"
-              onClick={() => onApply(crop)}
+              aria-label="Crop right edge"
+              className={`${edgeClass} h-12 w-3 translate-x-1/2 -translate-y-1/2 cursor-ew-resize`}
+              style={{
+                right: `${trim.trimRight}%`,
+                top: `${verticalCenter}%`,
+              }}
+              onPointerDown={(event) => startTrim(event, "right")}
+            />
+            <button
+              type="button"
+              aria-label="Crop top edge"
+              className={`${edgeClass} h-3 w-12 -translate-x-1/2 -translate-y-1/2 cursor-ns-resize`}
+              style={{
+                top: `${trim.trimTop}%`,
+                left: `${horizontalCenter}%`,
+              }}
+              onPointerDown={(event) => startTrim(event, "top")}
+            />
+            <button
+              type="button"
+              aria-label="Crop bottom edge"
+              className={`${edgeClass} h-3 w-12 -translate-x-1/2 translate-y-1/2 cursor-ns-resize`}
+              style={{
+                bottom: `${trim.trimBottom}%`,
+                left: `${horizontalCenter}%`,
+              }}
+              onPointerDown={(event) => startTrim(event, "bottom")}
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-25 [&>*]:border-zinc-500/50"
             >
-              Apply
-            </Button>
+              <span className="border-b border-r" />
+              <span className="border-b border-r" />
+              <span className="border-b" />
+              <span className="border-b border-r" />
+              <span className="border-b border-r" />
+              <span className="border-b" />
+              <span className="border-r" />
+              <span className="border-r" />
+              <span />
+            </div>
           </div>
-        </footer>
-      </div>
-    </div>
+          <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Zoom out"
+                onClick={() =>
+                  setZoom((value) => Math.max(MIN_ZOOM, value - 0.1))
+                }
+                className="icon-button"
+              >
+                <Minus aria-hidden className="size-4" />
+              </button>
+              <input
+                aria-label="Zoom"
+                type="range"
+                min={MIN_ZOOM}
+                max={MAX_ZOOM}
+                step="0.01"
+                value={zoom}
+                onChange={(event) => setZoom(Number(event.target.value))}
+                className="w-40 accent-primary-solid sm:w-52"
+              />
+              <button
+                type="button"
+                aria-label="Zoom in"
+                onClick={() =>
+                  setZoom((value) => Math.min(MAX_ZOOM, value + 0.1))
+                }
+                className="icon-button"
+              >
+                <Plus aria-hidden className="size-4" />
+              </button>
+              <span className="w-12 text-right text-sm text-muted">
+                {Math.round(zoom * 100)}%
+              </span>
+            </div>
+            <div className="ml-auto flex gap-5">
+              <Button type="button" variant="quiet" onClick={reset}>
+                Reset
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => onApply(crop)}
+              >
+                Apply
+              </Button>
+            </div>
+          </footer>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

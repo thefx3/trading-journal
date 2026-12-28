@@ -1,187 +1,190 @@
+import { addDays, format, isSameMonth, startOfWeek } from "date-fns";
 import Link from "next/link";
-import {
-  addDays,
-  format,
-  isSameMonth,
-  isToday,
-  startOfMonth,
-  startOfWeek,
-} from "date-fns";
+import { ChartCanvas } from "@/components/charts/chart-canvas";
 import { RValue } from "@/components/trades/result";
+import { groupBy } from "@/lib/group-by";
+import { JOURNAL_MODES } from "@/lib/trading/config";
+import { countLabel } from "@/lib/trading/format";
 import { cn } from "@/lib/utils";
 import type { JournalMode, Trade } from "@/types/database";
 
+const GRID = "grid grid-cols-7 lg:grid-cols-[repeat(7,minmax(0,1fr))_140px]";
 const MODE_STYLES: Record<JournalMode, string> = {
   live: "text-live",
   study: "text-study",
   practice: "text-practice",
 };
-const MODE_LABELS: Record<JournalMode, string> = {
-  live: "Live",
-  study: "Study",
-  practice: "Practice",
-};
-function signedR(value: number) {
-  return `${value > 0 ? "+" : ""}${Number(value.toFixed(2))}R`;
-}
 
+/** `trades` fill the days; `summaryTrades` feed the weekly results. */
 export function TradeCalendar({
   trades,
-  summaryTrades = trades,
-  month = new Date(),
+  summaryTrades,
+  month,
+  todayKey,
 }: {
   trades: Trade[];
-  summaryTrades?: Trade[];
-  month?: Date;
+  summaryTrades: Trade[];
+  month: Date;
+  todayKey: string;
 }) {
-  const start = startOfWeek(startOfMonth(month), { weekStartsOn: 1 });
+  const start = startOfWeek(month, { weekStartsOn: 1 });
   const weeks = Array.from({ length: 6 }, (_, week) =>
     Array.from({ length: 7 }, (__, day) => addDays(start, week * 7 + day)),
-  );
-  const grouped = trades.reduce(
-    (map, trade) =>
-      map.set(trade.trade_date, [...(map.get(trade.trade_date) ?? []), trade]),
-    new Map<string, Trade[]>(),
-  );
+  ).filter((days) => days.some((day) => isSameMonth(day, month)));
+  const tradesByDate = groupBy(trades, (trade) => trade.trade_date);
   return (
-    <div className="surface overflow-hidden">
-      <div>
-        <div className="grid grid-cols-7 border-b border-primary/10 bg-primary/[0.035] lg:grid-cols-[repeat(7,minmax(0,1fr))_170px]">
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Week"].map(
-            (day) => (
-              <div
-                key={day}
-                className={cn(
-                  "px-1 py-2.5 text-center text-[10px] font-medium uppercase tracking-wider text-muted sm:px-2 sm:text-xs",
-                  day === "Week" && "hidden lg:block",
-                )}
-              >
-                {day}
-              </div>
-            ),
-          )}
+    <div className="-mx-5 overflow-hidden border-y border-border lg:mx-0 lg:rounded-card lg:border">
+      <div className={cn(GRID, "text-sm text-muted")}>
+        {weeks[0]!.map((day) => (
+          <div
+            key={day.toISOString()}
+            className="px-1 py-2.5 text-center lg:px-3 lg:text-left"
+          >
+            {format(day, "EEE")}
+          </div>
+        ))}
+        <div className="hidden border-l border-border bg-panel px-[18px] py-2.5 lg:block">
+          Week
         </div>
-        {weeks.map((days) => {
-          const first = format(days[0], "yyyy-MM-dd");
-          const last = format(days[6], "yyyy-MM-dd");
-          const weekTrades = summaryTrades.filter(
-            (trade) =>
-              trade.journal_mode === "live" &&
-              trade.trade_date >= first &&
-              trade.trade_date <= last,
-          );
-          const metrics = weekTrades.reduce((daysMap, trade) => {
-            const current = daysMap.get(trade.trade_date) ?? {
-              r: 0,
-              count: 0,
-              wins: 0,
-            };
-            current.r += Number(trade.realized_r ?? 0);
-            current.count += 1;
-            if (trade.result === "win") current.wins += 1;
-            daysMap.set(trade.trade_date, current);
-            return daysMap;
-          }, new Map<string, { r: number; count: number; wins: number }>());
-          const daily = [...metrics.values()];
-          const totalR = daily.reduce((sum, day) => sum + day.r, 0);
-          const count = daily.reduce((sum, day) => sum + day.count, 0);
-          const wins = daily.reduce((sum, day) => sum + day.wins, 0);
-          const green = daily.filter((day) => day.r > 0).length;
-          return (
-            <div
-              key={first}
-              className="grid grid-cols-7 lg:grid-cols-[repeat(7,minmax(0,1fr))_170px]"
-            >
-              {days.map((day) => {
-                const key = format(day, "yyyy-MM-dd");
-                const entries = grouped.get(key) ?? [];
-                const dayR = entries.reduce(
-                  (sum, trade) => sum + Number(trade.realized_r ?? 0),
-                  0,
-                );
-                return (
-                  <Link
-                    key={key}
-                    href={`/journal/${key}`}
-                    prefetch
-                    className={cn(
-                      "min-h-20 min-w-0 border-b border-r border-border/80 p-1.5 transition hover:bg-primary/[0.045] sm:min-h-28 sm:p-2.5",
-                      !isSameMonth(day, month) && "opacity-25",
-                      isToday(day) && "bg-primary/[0.075]",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span
-                        className={cn(
-                          "text-sm text-muted",
-                          isToday(day) && "font-semibold text-primary",
-                        )}
-                      >
-                        {format(day, "d")}
-                      </span>
-                      {entries.length ? (
-                        <RValue
-                          value={dayR}
-                          className="text-[10px] font-semibold sm:text-sm"
-                        />
-                      ) : null}
-                    </div>
-                    {entries.length ? (
-                      <div className="mt-2 hidden gap-1 sm:grid">
-                        {(["live", "study", "practice"] as const).map(
-                          (mode) => {
-                            const modeTrades = entries.filter(
-                              (trade) => trade.journal_mode === mode,
-                            );
-                            if (!modeTrades.length) return null;
-                            return (
-                              <span
-                                key={mode}
-                                className={cn(
-                                  "truncate text-xs",
-                                  MODE_STYLES[mode],
-                                )}
-                              >
-                                {MODE_LABELS[mode]} · {modeTrades.length}
-                              </span>
-                            );
-                          },
-                        )}
-                      </div>
-                    ) : null}
-                  </Link>
-                );
-              })}
-              <aside className="col-span-7 grid min-h-20 grid-cols-2 items-center gap-x-4 border-b border-border bg-primary/[0.055] p-3 sm:grid-cols-4 lg:col-span-1 lg:block lg:min-h-28">
-                <strong
-                  className={cn(
-                    "block font-mono text-lg",
-                    totalR < 0 ? "text-negative" : "text-positive",
-                  )}
-                >
-                  {signedR(totalR)}
-                </strong>
-                <dl className="col-span-2 grid grid-cols-3 gap-3 text-xs text-muted sm:col-span-3 lg:mt-2 lg:grid-cols-1 lg:gap-1">
-                  <div className="flex flex-col sm:flex-row sm:justify-between">
-                    <dt>Trades</dt>
-                    <dd>{count}</dd>
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:justify-between">
-                    <dt>Win rate</dt>
-                    <dd>{count ? Math.round((wins / count) * 100) : 0}%</dd>
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:justify-between">
-                    <dt>Green days</dt>
-                    <dd>
-                      {green}/{daily.length}
-                    </dd>
-                  </div>
-                </dl>
-              </aside>
-            </div>
-          );
-        })}
       </div>
+      {weeks.map((days) => (
+        <div
+          key={days[0]!.toISOString()}
+          className={cn(GRID, "border-t border-border")}
+        >
+          {days.map((day) => {
+            const date = format(day, "yyyy-MM-dd");
+            return (
+              <CalendarDay
+                key={date}
+                date={date}
+                trades={tradesByDate.get(date) ?? []}
+                outside={!isSameMonth(day, month)}
+                today={date === todayKey}
+              />
+            );
+          })}
+          <WeekSummary
+            trades={summaryTrades}
+            first={format(days[0]!, "yyyy-MM-dd")}
+            last={format(days[6]!, "yyyy-MM-dd")}
+          />
+        </div>
+      ))}
     </div>
+  );
+}
+
+function CalendarDay({
+  date,
+  trades,
+  outside,
+  today,
+}: {
+  date: string;
+  trades: Trade[];
+  outside: boolean;
+  today: boolean;
+}) {
+  const symbols = [...new Set(trades.map((trade) => trade.instrument.symbol))];
+  const chart = trades.find((trade) => trade.images[0]?.signed_url)?.images[0];
+  const modes = groupBy(trades, (trade) => trade.journal_mode);
+  // A single live trade is the usual case and needs no label.
+  const showModes = trades.length > 1 || (trades.length && !modes.has("live"));
+  return (
+    <Link
+      href={`/journal/${date}`}
+      prefetch={trades.length ? undefined : false}
+      className={cn(
+        "flex min-h-[72px] min-w-0 flex-col border-border px-1 py-2 text-sm hover:bg-panel focus-visible:-outline-offset-2 lg:px-3 lg:py-2.5 [&:not(:first-child)]:border-l",
+        trades.length && "lg:min-h-[162px]",
+        outside && "opacity-40",
+      )}
+    >
+      <span className="flex flex-wrap items-center gap-x-1.5 max-lg:justify-center">
+        <span
+          className={cn(
+            "leading-6",
+            today
+              ? "-my-0.5 grid size-[26px] place-items-center rounded-full bg-primary-solid font-medium text-on-primary lg:-ml-1.5"
+              : !trades.length && "text-muted",
+          )}
+        >
+          {format(new Date(`${date}T12:00:00`), "d")}
+        </span>
+        <span className="hidden min-w-0 truncate text-muted lg:inline">
+          {symbols.join(", ")}
+        </span>
+        {trades.length ? (
+          <RValue
+            value={trades.reduce(
+              (sum, trade) => sum + Number(trade.realized_r ?? 0),
+              0,
+            )}
+            className="max-lg:w-full max-lg:text-center max-lg:text-xs lg:ml-auto"
+          />
+        ) : null}
+      </span>
+      {chart ? (
+        <span className="mt-2 hidden h-[106px] lg:flex">
+          <ChartCanvas image={chart} alt="" sizes="300px" />
+        </span>
+      ) : null}
+      {showModes ? (
+        <span className="mt-1 hidden flex-wrap gap-x-2 text-xs lg:flex">
+          {[...modes].map(([mode, modeTrades]) => (
+            <span key={mode} className={MODE_STYLES[mode]}>
+              {modeTrades.length} {JOURNAL_MODES[mode].label.toLowerCase()}
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+/** Live trades only, whatever the days show. */
+function WeekSummary({
+  trades,
+  first,
+  last,
+}: {
+  trades: Trade[];
+  first: string;
+  last: string;
+}) {
+  const live = trades.filter(
+    (trade) =>
+      trade.journal_mode === "live" &&
+      trade.trade_date >= first &&
+      trade.trade_date <= last,
+  );
+  const dailyR = [...groupBy(live, (trade) => trade.trade_date).values()].map(
+    (dayTrades) =>
+      dayTrades.reduce((sum, trade) => sum + Number(trade.realized_r ?? 0), 0),
+  );
+  const green = dailyR.filter((value) => value > 0).length;
+  return (
+    <aside
+      className={cn(
+        "col-span-7 flex flex-wrap items-baseline gap-x-3 border-border bg-panel px-5 py-2 text-sm text-muted max-lg:border-t lg:col-span-1 lg:block lg:border-l lg:px-[18px] lg:py-2.5",
+        !live.length && "max-lg:hidden",
+      )}
+    >
+      {live.length ? (
+        <>
+          <RValue
+            value={dailyR.reduce((sum, value) => sum + value, 0)}
+            className="block text-[17px] tracking-[-0.01em]"
+          />
+          <span className="block">{countLabel(live.length, "trade")}</span>
+          <span className="block">
+            {green}/{dailyR.length} green days
+          </span>
+        </>
+      ) : (
+        "No trades"
+      )}
+    </aside>
   );
 }

@@ -1,4 +1,4 @@
-import type { Trade } from "@/types/database";
+import type { JournalMode, Trade } from "@/types/database";
 import { format, parseISO, startOfWeek } from "date-fns";
 
 export function calculateMetrics(trades: Trade[]) {
@@ -38,6 +38,22 @@ export function calculateMetrics(trades: Trade[]) {
 }
 
 export type PerformanceMetrics = ReturnType<typeof calculateMetrics>;
+
+/** Total R of each month ("yyyy-MM"), one total per mode, never mixed. */
+export function calculateMonthlyR(trades: Trade[]) {
+  const months: MonthlyR = {};
+  for (const trade of trades) {
+    const month = (months[trade.trade_date.slice(0, 7)] ??= {
+      live: 0,
+      study: 0,
+      practice: 0,
+    });
+    month[trade.journal_mode] += Number(trade.realized_r ?? 0);
+  }
+  return months;
+}
+
+export type MonthlyR = Record<string, Record<JournalMode, number>>;
 
 export function calculateWeeklyOverview(trades: Trade[], selectedDate: string) {
   const start = format(

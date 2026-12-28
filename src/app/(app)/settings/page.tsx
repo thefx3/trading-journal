@@ -1,13 +1,14 @@
-import { PageHeader } from "@/components/layout/page-header";
-import { PasswordForm } from "@/components/settings/password-form";
+import { signOut } from "@/app/actions/auth";
+import { Page } from "@/components/layout/page";
+import { AppearancePreferences } from "@/components/settings/appearance-preferences";
+import { ClockPreferencesForm } from "@/components/settings/clock-preferences-form";
 import { ImageContextsForm } from "@/components/settings/image-contexts-form";
+import { PasswordForm } from "@/components/settings/password-form";
 import { ProfilePreferences } from "@/components/settings/profile-preferences";
-import {
-  PreferencesForm,
-  ThemePreferences,
-} from "@/components/settings/preferences-form";
+import { SettingsSection } from "@/components/settings/settings-section";
 import { StorageUsage } from "@/components/settings/storage-usage";
-import { Panel } from "@/components/ui/panel";
+import { Button } from "@/components/ui/button";
+import { Row } from "@/components/ui/field";
 import {
   getImageContexts,
   getJournalPreferences,
@@ -45,50 +46,58 @@ export default async function SettingsPage() {
   const usedBytes = usageResult.error ? null : Number(usageResult.data ?? 0);
 
   return (
-    <>
-      <PageHeader
-        title="Settings"
-        description="Personal journal preferences."
-      />
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Panel>
-          <h2 className="font-medium">Profile</h2>
-          <dl className="mt-5 grid gap-4 text-sm">
-            <div>
-              <dt className="text-muted">Email</dt>
-              <dd className="mt-1">{user?.email}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Display name</dt>
-              <dd className="mt-1">{profile?.display_name || "-"}</dd>
-            </div>
-          </dl>
-          <ProfilePreferences initialCompact={preferences.compactProfile} />
-          <PasswordForm embedded />
-        </Panel>
-        <Panel>
-          <PreferencesForm
-            embedded
-            initial={{
-              timezone: preferences.timezone,
-              timeFormat: preferences.timeFormat,
-              showSeconds: preferences.showSeconds,
-            }}
-          />
-          <ThemePreferences embedded />
-        </Panel>
-        <div className="xl:col-span-2">
-          <ImageContextsForm initial={imageContexts} />
-        </div>
-        <div className="xl:col-span-2">
-          <StorageUsage
-            usedBytes={usedBytes}
-            quotaBytes={quotaBytes}
-            imageCount={imageCountResult.count ?? 0}
-            tradeCount={tradeCountResult.count ?? 0}
-          />
-        </div>
-      </div>
-    </>
+    <Page title="Settings" width="narrow">
+      <SettingsSection
+        title="Appearance"
+        description="The accent marks what is selected."
+      >
+        <AppearancePreferences />
+      </SettingsSection>
+      <SettingsSection
+        title="Market clock"
+        description="The clock beside Add a trade."
+      >
+        <ClockPreferencesForm
+          initial={{
+            timezone: preferences.timezone,
+            timeFormat: preferences.timeFormat,
+            showSeconds: preferences.showSeconds,
+          }}
+        />
+      </SettingsSection>
+      <SettingsSection
+        title="Chart contexts"
+        description="Rename, order or archive the categories of your charts. Archived contexts stay on existing trades."
+      >
+        <ImageContextsForm initial={imageContexts} />
+      </SettingsSection>
+      <SettingsSection
+        title="Chart storage"
+        description="The space used by your charts."
+      >
+        <StorageUsage
+          usedBytes={usedBytes}
+          quotaBytes={quotaBytes}
+          imageCount={imageCountResult.count ?? 0}
+          tradeCount={tradeCountResult.count ?? 0}
+        />
+      </SettingsSection>
+      <SettingsSection
+        title="Profile"
+        description="Your account and the profile grid."
+      >
+        <Row label="Email" divided>
+          <span className="truncate">{user?.email}</span>
+        </Row>
+        <Row label="Display name" divided>
+          <span className="truncate">{profile?.display_name || "Not set"}</span>
+        </Row>
+        <ProfilePreferences initialCompact={preferences.compactProfile} />
+        <PasswordForm />
+        <form action={signOut} className="mt-4 border-t border-border pt-2">
+          <Button variant="destructive">Sign out</Button>
+        </form>
+      </SettingsSection>
+    </Page>
   );
 }

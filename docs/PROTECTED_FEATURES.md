@@ -21,11 +21,11 @@ Changing any behaviour below needs the user's explicit approval.
 
 ## Features
 
-Journal (weekly feed, day view, mode comparison) · mobile feed · calendar · trades list and filters · trade create/edit/delete · chart import and framing · playbook · profile grid · image contexts · preferences and themes · storage usage and orphan cleanup · email/password sign-in · installable PWA.
+Journal (feed, week panel, filters, mode comparison) · mobile feed · market clock · calendar · trades list and filters · trade create/edit/delete · chart import and framing · playbook · profile grid · image contexts · preferences and themes · storage usage and orphan cleanup · email/password sign-in · installable PWA.
 
 A selected timeframe filter matches trades that have **every** selected timeframe.
 
-Not implemented: the Statistics page (sidebar shows "Soon"), sharing/community, data import/export, offline mode.
+Not implemented: a Statistics page, sharing/community, data import/export, offline mode.
 
 ## Data
 

@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "A focused visual trading journal.",
     start_url: "/journal",
     display: "standalone",
-    background_color: "#090b0f",
-    theme_color: "#090b0f",
+    background_color: "#161618",
+    theme_color: "#161618",
     orientation: "portrait-primary",
     icons: [
       {

@@ -1,111 +1,85 @@
 import Link from "next/link";
+import { RValue } from "@/components/trades/result";
 import { TradeList } from "@/components/trades/trade-list";
+import { EmptyState } from "@/components/ui/message";
 import { JOURNAL_MODES } from "@/lib/trading/config";
+import { countLabel } from "@/lib/trading/format";
 import { calculateMetrics } from "@/lib/trading/metrics";
 import { cn } from "@/lib/utils";
 import type { JournalMode, Trade } from "@/types/database";
 
-export type ComparisonMode = Extract<
-  JournalMode,
-  "live" | "study" | "practice"
->;
-const MODES: ComparisonMode[] = ["live", "study", "practice"];
-const MODE_TEXT: Record<ComparisonMode, string> = {
-  live: "text-live",
-  study: "text-study",
-  practice: "text-practice",
-};
-const MODE_LINE: Record<ComparisonMode, string> = {
-  live: "after:bg-live",
-  study: "after:bg-study",
-  practice: "after:bg-practice",
-};
+export const COMPARISON_MODES: JournalMode[] = ["live", "study", "practice"];
 
+/** One side of the day comparison. The two sides never show the same mode. */
 export function ModeComparisonColumn({
   side,
   mode,
   otherMode,
   date,
   trades,
-  timezone,
 }: {
   side: "left" | "right";
-  mode: ComparisonMode;
-  otherMode: ComparisonMode;
+  mode: JournalMode;
+  otherMode: JournalMode;
   date: string;
   trades: Trade[];
-  timezone: string;
 }) {
-  const config = JOURNAL_MODES[mode];
   const modeTrades = trades.filter((trade) => trade.journal_mode === mode);
   const metrics = calculateMetrics(modeTrades);
-  function href(candidate: ComparisonMode) {
+  function href(candidate: JournalMode) {
     const nextOther = candidate === otherMode ? mode : otherMode;
     const left = side === "left" ? candidate : nextOther;
     const right = side === "right" ? candidate : nextOther;
     return `/journal/${date}?left=${left}&right=${right}`;
   }
   return (
-    <section className="min-w-0">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-border">
-        <h2
-          className={cn(
-            "pb-3 text-sm font-semibold uppercase tracking-wide",
-            MODE_TEXT[mode],
-          )}
-        >
-          {config.label} performance
-        </h2>
-        <nav
-          aria-label={`Select ${side} comparison mode`}
-          className="flex items-end gap-5"
-        >
-          {MODES.map((candidate) => (
-            <Link
-              key={candidate}
-              href={href(candidate)}
-              scroll={false}
-              prefetch
+    <section aria-label={`${JOURNAL_MODES[mode].label} performance`}>
+      <nav
+        aria-label={`Select ${side} comparison mode`}
+        className="flex gap-x-5"
+      >
+        {COMPARISON_MODES.map((candidate) => (
+          <Link
+            key={candidate}
+            href={href(candidate)}
+            scroll={false}
+            prefetch
+            aria-current={candidate === mode ? "true" : undefined}
+            className={cn(
+              "flex h-11 items-center font-medium",
+              candidate === mode
+                ? "text-foreground"
+                : "text-muted hover:text-foreground",
+            )}
+          >
+            <span
               className={cn(
-                "relative pb-3 text-sm text-muted transition hover:text-foreground",
-                candidate === mode && [
-                  MODE_TEXT[candidate],
-                  "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5",
-                  MODE_LINE[candidate],
-                ],
+                "border-b-[1.5px] leading-7",
+                candidate === mode ? "border-primary" : "border-transparent",
               )}
             >
               {JOURNAL_MODES[candidate].label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-      <div className="soft-tile mb-5 grid grid-cols-3 divide-x divide-border/80 overflow-hidden">
-        <div className="p-3">
-          <span className="text-xs text-muted">R</span>
-          <strong className="mt-1 block font-mono">
-            {metrics.totalR > 0 ? "+" : ""}
-            {metrics.totalR.toFixed(1)}R
-          </strong>
-        </div>
-        <div className="p-3">
-          <span className="text-xs text-muted">Trades</span>
-          <strong className="mt-1 block font-mono">{metrics.total}</strong>
-        </div>
-        <div className="p-3">
-          <span className="text-xs text-muted">Win rate</span>
-          <strong className="mt-1 block font-mono">
-            {metrics.winRate.toFixed(0)}%
-          </strong>
-        </div>
-      </div>
-      <div className="mt-5">
-        <h3 className="mb-3 text-sm font-medium">
-          {config.label} entries{" "}
-          <span className="text-muted">({modeTrades.length})</span>
-        </h3>
-        <TradeList trades={modeTrades} timezone={timezone} />
-      </div>
+            </span>
+          </Link>
+        ))}
+      </nav>
+      <p className="mb-5 mt-2 flex items-baseline justify-between gap-4 text-muted">
+        <span>
+          {countLabel(metrics.total, "trade")}
+          {metrics.total ? `, ${metrics.winRate.toFixed(0)}% win rate` : null}
+        </span>
+        <RValue
+          value={metrics.totalR}
+          className="text-2xl tracking-[-0.03em]"
+        />
+      </p>
+      {modeTrades.length ? (
+        <TradeList trades={modeTrades} />
+      ) : (
+        <EmptyState className="border-t border-border">
+          No {mode} trade on this day
+        </EmptyState>
+      )}
     </section>
   );
 }

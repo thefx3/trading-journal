@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ImageType, TradeImage } from "../../types/database";
-import { chartAlt, orderTradeCharts, timeframeLabel } from "./charts";
+import {
+  chartAlt,
+  mainChart,
+  orderTradeCharts,
+  timeframeLabel,
+} from "./charts";
 
 function chart(timeframe: string, image_type: ImageType = "setup") {
   return { timeframe, image_type } as TradeImage;
@@ -32,23 +37,20 @@ describe("orderTradeCharts", () => {
 
   it("handles a trade without charts", () => {
     expect(orderTradeCharts([])).toEqual([]);
+    expect(mainChart([])).toBeUndefined();
   });
 });
 
 describe("chart labels", () => {
-  it("shortens minutes and keeps the month distinct", () => {
-    expect(["4H", "15min", "1min", "1M", "Other"].map(timeframeLabel)).toEqual([
-      "4H",
-      "15m",
-      "1m",
-      "1M",
-      "",
-    ]);
+  it("spells out units and keeps the month distinct from the minute", () => {
+    expect(
+      ["4H", "15min", "1min", "1M", "1D", "Other"].map(timeframeLabel),
+    ).toEqual(["4 h", "15 min", "1 min", "1 month", "1 day", ""]);
   });
 
   it("describes a chart", () => {
     expect(chartAlt("MGC", "4H", "2026-12-28")).toBe(
-      "MGC 4H chart, 28 Dec 2026",
+      "MGC 4 h chart, 28 Dec 2026",
     );
   });
 });

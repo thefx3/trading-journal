@@ -1,15 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import {
-  Archive,
-  ArrowDown,
-  ArrowUp,
-  Check,
-  LoaderCircle,
-  Plus,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import {
   saveImageContexts,
   type EditableImageContext,
@@ -17,6 +9,8 @@ import {
 } from "@/app/actions/preferences";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { FormMessage } from "@/components/ui/message";
+import { cn } from "@/lib/utils";
 import type { ImageContext } from "@/types/database";
 
 const INITIAL_STATE: ImageContextState = { status: "idle" };
@@ -93,106 +87,86 @@ export function ImageContextsForm({ initial }: { initial: ImageContext[] }) {
   }
 
   return (
-    <form action={action} className="surface p-5 sm:p-6">
+    <form action={action}>
       <input type="hidden" name="contexts" value={serialized} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-medium">Chart contexts</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
-            Rename, order or archive the categories used to organize trade
-            charts. Archived contexts remain attached to existing trades.
-          </p>
+      {contexts.map((context, index) => (
+        <div
+          key={context.id}
+          className="flex h-[50px] items-center gap-1 border-b border-border focus-within:border-primary"
+        >
+          <Input
+            aria-label={`Context ${index + 1}`}
+            value={context.name}
+            maxLength={40}
+            disabled={pending}
+            onChange={(event) =>
+              setContexts((current) =>
+                current.map((item, itemIndex) =>
+                  itemIndex === index
+                    ? { ...item, name: event.target.value }
+                    : item,
+                ),
+              )
+            }
+            className={cn(
+              "border-b-0",
+              context.archived && "text-muted line-through",
+            )}
+          />
+          <button
+            type="button"
+            aria-label={`Move ${context.name} up`}
+            disabled={index === 0 || pending}
+            onClick={() => move(index, -1)}
+            className="icon-button"
+          >
+            <ArrowUp aria-hidden className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Move ${context.name} down`}
+            disabled={index === contexts.length - 1 || pending}
+            onClick={() => move(index, 1)}
+            className="icon-button"
+          >
+            <ArrowDown aria-hidden className="size-4" />
+          </button>
+          <Button
+            type="button"
+            variant="quiet"
+            aria-label={`${context.archived ? "Restore" : "Archive"} ${context.name}`}
+            disabled={pending || (!context.archived && activeCount === 1)}
+            onClick={() =>
+              setContexts((current) =>
+                current.map((item, itemIndex) =>
+                  itemIndex === index
+                    ? { ...item, archived: !item.archived }
+                    : item,
+                ),
+              )
+            }
+            className="w-16 justify-end"
+          >
+            {context.archived ? "Restore" : "Archive"}
+          </Button>
         </div>
+      ))}
+      <div className="mt-3 flex flex-wrap items-center gap-x-6">
         <Button
           type="button"
-          variant="outline"
           onClick={addContext}
           disabled={contexts.length >= 20 || pending}
         >
-          <Plus className="h-4 w-4" />
-          Add context
+          Add a context
         </Button>
-      </div>
-      <div className="mt-5 grid gap-2">
-        {contexts.map((context, index) => (
-          <div
-            key={context.id}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-border bg-control/35 p-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
-          >
-            <Input
-              aria-label={`Context ${index + 1}`}
-              value={context.name}
-              maxLength={40}
-              disabled={pending}
-              onChange={(event) =>
-                setContexts((current) =>
-                  current.map((item, itemIndex) =>
-                    itemIndex === index
-                      ? { ...item, name: event.target.value }
-                      : item,
-                  ),
-                )
-              }
-              className={context.archived ? "text-subtle line-through" : ""}
-            />
-            <div className="flex items-center">
-              <button
-                type="button"
-                aria-label={`Move ${context.name} up`}
-                disabled={index === 0 || pending}
-                onClick={() => move(index, -1)}
-                className="icon-action disabled:opacity-25"
-              >
-                <ArrowUp className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label={`Move ${context.name} down`}
-                disabled={index === contexts.length - 1 || pending}
-                onClick={() => move(index, 1)}
-                className="icon-action disabled:opacity-25"
-              >
-                <ArrowDown className="h-4 w-4" />
-              </button>
-            </div>
-            <button
-              type="button"
-              disabled={pending || (!context.archived && activeCount === 1)}
-              onClick={() =>
-                setContexts((current) =>
-                  current.map((item, itemIndex) =>
-                    itemIndex === index
-                      ? { ...item, archived: !item.archived }
-                      : item,
-                  ),
-                )
-              }
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-md px-2.5 text-xs text-muted transition hover:bg-control-hover hover:text-foreground disabled:opacity-35"
-            >
-              {context.archived ? (
-                <RotateCcw className="h-3.5 w-3.5" />
-              ) : (
-                <Archive className="h-3.5 w-3.5" />
-              )}
-              {context.archived ? "Restore" : "Archive"}
-            </button>
-          </div>
-        ))}
-      </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <div aria-live="polite" className="text-sm">
-          {state.status === "error" ? (
-            <span className="text-negative">{state.message}</span>
-          ) : state.status === "success" && !dirty ? (
-            <span className="inline-flex items-center gap-1.5 text-positive">
-              <Check className="h-4 w-4" /> {state.message}
-            </span>
-          ) : null}
-        </div>
-        <Button variant="primary" disabled={!dirty || pending}>
-          {pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
-          Save contexts
+        <Button className="text-primary" disabled={!dirty || pending}>
+          {pending ? "Saving…" : "Save contexts"}
         </Button>
+        {state.status === "error" ? (
+          <FormMessage tone="error">{state.message}</FormMessage>
+        ) : state.status === "success" && !dirty ? (
+          <FormMessage tone="success">{state.message}</FormMessage>
+        ) : null}
       </div>
     </form>
   );

@@ -1,29 +1,9 @@
 import type { JournalMode, TradingSession } from "@/types/database";
 
-export const JOURNAL_MODES: Record<
-  JournalMode,
-  {
-    label: string;
-    description: string;
-    activeClass: string;
-  }
-> = {
-  live: {
-    label: "Live",
-    description: "Executed in real market conditions.",
-    activeClass: "border-live/50 bg-live/10 text-live",
-  },
-  study: {
-    label: "Study",
-    description: "Review historical price action and study your model.",
-    activeClass: "border-study/50 bg-study/10 text-study",
-  },
-  practice: {
-    label: "Practice",
-    description:
-      "Practice on historical price action without knowing what comes next.",
-    activeClass: "border-practice/50 bg-practice/10 text-practice",
-  },
+export const JOURNAL_MODES: Record<JournalMode, { label: string }> = {
+  live: { label: "Live" },
+  study: { label: "Study" },
+  practice: { label: "Practice" },
 };
 
 export function normalizeJournalMode(value: unknown): JournalMode {

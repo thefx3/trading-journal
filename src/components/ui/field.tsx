@@ -1,36 +1,22 @@
-import type {
-  InputHTMLAttributes,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
-} from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-
-const base =
-  "h-10 w-full rounded-md border border-primary/10 bg-control px-3 text-[13px] text-foreground outline-none transition-[border-color,box-shadow,background-color] hover:border-primary/20 focus:border-primary/55 focus:bg-surface-raised focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Input({
   className,
   ...props
 }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(base, className)} {...props} />;
-}
-
-export function Select({
-  className,
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(base, className)} {...props} />;
-}
-
-export function Textarea({
-  className,
-  ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
-    <textarea className={cn(base, "min-h-28 py-3", className)} {...props} />
+    <input
+      className={cn(
+        "h-10 w-full min-w-0 rounded-none border-b border-border bg-transparent text-base outline-none placeholder:text-muted focus:border-primary disabled:opacity-50",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
+/** Label above an underlined input. */
 export function Field({
   label,
   hint,
@@ -38,17 +24,36 @@ export function Field({
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <label className="grid gap-2 text-[13px] font-medium text-secondary">
-      <span>
-        {label}
-        {hint ? (
-          <small className="ml-2 font-normal text-muted">{hint}</small>
-        ) : null}
-      </span>
-      {children}
+    <label className="block text-sm text-muted">
+      {label}
+      {hint ? <span className="ml-2">({hint})</span> : null}
+      <span className="block text-foreground">{children}</span>
     </label>
+  );
+}
+
+/** Label on the left, control on the right. */
+export function Row({
+  label,
+  divided = false,
+  children,
+}: {
+  label: ReactNode;
+  divided?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-h-[50px] items-center justify-between gap-4",
+        divided && "border-b border-border",
+      )}
+    >
+      <span className="text-muted">{label}</span>
+      {children}
+    </div>
   );
 }

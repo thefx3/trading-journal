@@ -1,19 +1,20 @@
 # Architecture
 
-| Path                                        | Role                                                                                                       |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `src/app/(app)/`                            | Authenticated routes: journal, calendar, trades, playbook, profile, settings                               |
-| `src/app/login/`, `src/app/manifest.ts`     | Sign-in; PWA manifest                                                                                      |
-| `src/app/actions/`                          | Server Actions: every mutation, plus older mobile feed pages                                               |
-| `src/proxy.ts`                              | Session refresh and redirects for protected routes                                                         |
-| `src/components/<domain>/`                  | UI by domain: `journal`, `calendar`, `trades`, `playbook`, `settings`, `mobile`, `layout`, `theme`, `auth` |
-| `src/components/ui/`                        | Shared primitives                                                                                          |
-| `src/lib/supabase/`                         | Server client and all read queries (`queries.ts`)                                                          |
-| `src/lib/trading/`                          | Pure domain logic: metrics, filters, dates, sessions, profile, mobile feed                                 |
-| `src/lib/images/`                           | Browser-side chart optimization and composition (Canvas)                                                   |
-| `src/lib/validation/`                       | Zod schemas for submitted trades                                                                           |
-| `src/types/database.ts`                     | Shared domain types, written by hand                                                                       |
-| `supabase/migrations/`, `supabase/seed.sql` | Schema history and instruments                                                                             |
+| Path                                        | Role                                                                                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `src/app/(app)/`                            | Authenticated routes: journal, calendar, trades, playbook, profile, settings                                         |
+| `src/app/login/`, `src/app/manifest.ts`     | Sign-in; PWA manifest                                                                                                |
+| `src/app/actions/`                          | Server Actions: every mutation, plus the trades loaded while scrolling (`feed.ts`)                                   |
+| `src/proxy.ts`                              | Session refresh and redirects for protected routes                                                                   |
+| `src/components/<domain>/`                  | UI by domain: `journal`, `calendar`, `trades`, `charts`, `playbook`, `settings`, `mobile`, `layout`, `theme`, `auth` |
+| `src/components/ui/`                        | Shared primitives: buttons, fields, text choices, popover, dialog, messages, date pickers                            |
+| `src/hooks/`                                | State kept in the URL: `useUrlQuery`, `useModeFilter`                                                                |
+| `src/lib/supabase/`                         | Server client and all read queries (`queries.ts`)                                                                    |
+| `src/lib/trading/`                          | Pure domain logic: metrics, filters, mode filter, chart order, dates, sessions, display format, profile              |
+| `src/lib/images/`                           | Browser-side chart optimization and composition (Canvas)                                                             |
+| `src/lib/validation/`                       | Zod schemas for submitted trades                                                                                     |
+| `src/types/database.ts`                     | Shared domain types, written by hand                                                                                 |
+| `supabase/migrations/`, `supabase/seed.sql` | Schema history and instruments                                                                                       |
 
 Tests sit next to the code they cover (`*.test.ts`).
 
@@ -23,11 +24,16 @@ Server Components call `lib/supabase/queries.ts` → props → client components
 
 Mobile and desktop are separate component trees on some pages (`lg:hidden` / `hidden lg:block`), so a UI change often needs both.
 
+The mode, the filters, the selected day and the month live in the URL. Changing them does not call the server.
+
+The desktop journal receives every trade without chart URLs. Each trade keeps its final height, so any day can be reached at once, and `useLoadedTrades` fetches the signed URLs around the day being read. The mobile feed loads older weeks page by page.
+
 ## Chart images
 
 1. `trade-form.tsx` takes PNG/JPEG/WebP files and `optimizeTradeChart` shrinks them.
 2. The user frames each chart; `cropTradeChart` stores the framed area only: no title, date or margins (`is_composed = false`).
 3. Symbol, timeframe and date are HTML, so changing them never touches a file. Older charts (`is_composed = true`) have a title and a date in white bands: `ChartCanvas` hides them, and `extractCapturedChart` + `recomposeTradeChart` reframe them with blank bands.
+4. Once an image has loaded, `ChartCanvas` finds the area that is drawn (`lib/images/chart-bounds.ts`) and enlarges it to fill its card. The result is cached for the visit; the file is never changed. If the pixels cannot be read, the chart shows with its white space.
 
 ## PWA
 

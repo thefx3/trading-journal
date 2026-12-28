@@ -1,5 +1,7 @@
 import "server-only";
 import { createClient } from "./server";
+import { groupBy } from "@/lib/group-by";
+import { mainChart } from "@/lib/trading/charts";
 import {
   compareTimeframesDescending,
   normalizeJournalMode,
@@ -167,7 +169,8 @@ export async function getTradesInDateRange(
   return withSignedImages(supabase, (data ?? []) as unknown as Trade[]);
 }
 
-export async function getMobileProfileTrades(): Promise<Trade[]> {
+/** Every trade with its main chart only, for the calendar and profile grids. */
+export async function getTradesWithMainChart(): Promise<Trade[]> {
   const supabase = await createClient();
   const [tradesResult, imagesResult] = await Promise.all([
     supabase
@@ -184,23 +187,21 @@ export async function getMobileProfileTrades(): Promise<Trade[]> {
   if (tradesResult.error) throw tradesResult.error;
   if (imagesResult.error) throw imagesResult.error;
 
-  const firstImageByTrade = new Map<string, TradeImage>();
-  // The grid shows the highest timeframe; on a tie, the first position.
-  for (const image of (imagesResult.data ?? []) as unknown as TradeImage[]) {
-    const current = firstImageByTrade.get(image.trade_id);
-    if (
-      !current ||
-      compareTimeframesDescending(image.timeframe, current.timeframe) < 0
-    )
-      firstImageByTrade.set(image.trade_id, image);
-  }
-  const images = [...firstImageByTrade.values()];
-  const paths = images.map((image) => image.storage_path);
+  const imagesByTrade = groupBy(
+    (imagesResult.data ?? []) as unknown as TradeImage[],
+    (image) => image.trade_id,
+  );
+  const mainImageByTrade = new Map(
+    [...imagesByTrade].map(([id, images]) => [id, mainChart(images)!]),
+  );
+  const paths = [...mainImageByTrade.values()].map(
+    (image) => image.storage_path,
+  );
   const urls = await createSignedUrlMap(supabase, "trade-charts", paths);
 
   return (tradesResult.data ?? []).map((row) => {
     const trade = row as unknown as Trade;
-    const image = firstImageByTrade.get(trade.id);
+    const image = mainImageByTrade.get(trade.id);
     return normalizeTrade({
       ...trade,
       images: image
