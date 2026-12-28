@@ -4,39 +4,34 @@ Updated 2026-12-28.
 
 **Goal:** make Risknote standalone, lean and easy to develop with Claude Code and Codex.
 
-**Current task:** trade post redesign, done on the branch `feat/trade-post-redesign`; the user reviews it with real data before merging.
-
-**Previous task:** The cleanup is complete on the branch `chore/standalone-cleanup`, included in the redesign branch.
+**Current task:** none. The standalone cleanup and the trade post redesign are merged into `main` and pushed. No work branch is open and no migration is pending from this work.
 
 ## Done
 
-- Audit of code, Git, dependencies, PWA and agent configuration.
-- Browser extension integration removed from the app (see `DECISIONS.md`).
-- Dead code removed: `ModeFilter`, `encodeFinalTradeChart`, `formatFileSize`, unused chart size fields.
-- Docs, agents, rules, skills and hooks created; `npm run check` added; README corrected.
-
-- Approved deletions applied: the `trading-extension/` folder (it was not in Git), `badge.tsx`, sample SVGs, empty preview folders, `FUTURES`, `localTradeTimeToUtc`.
-- `npm run typecheck` now generates the Next.js route types first, so it works on a clean checkout.
-
-**Changed files:** `git diff --stat main`.
+- Standalone cleanup: browser extension and dead code removed; docs, agents, skills, hooks and `npm run check` added.
+- Trade post redesign: one header and one chart panel per trade (desktop journal), swipeable charts under a fixed header (mobile), new profile grid. Rules in `DESIGN.md`, reasons in `DECISIONS.md`.
+- New charts are stored without title, date or margins; the bands of older charts are hidden on display.
+- The "Other" timeframe is removed.
 
 ## Checks
 
-- `npm run check` passes: types, lint, 30 tests, build. Tests went from 35 to 30: six covered the removed extension reader, one was added to keep its timeframe coverage.
-- Browser check, done before the approved deletions, on the dev server with a fake Supabase and synthetic data, at 1400 px and 390 px: login, main pages, image import, framing, save, and editing an existing chart all pass.
-- Hook scripts tested directly with sample input, not yet inside a live Claude Code session.
-- **Not tested:** real Supabase data, thumbnails through `/_next/image`, PWA installation, light theme, playbook saving, deletions, storage cleanup, Codex.
+- `npm run check` passes on `main`: types, lint, 41 tests, build.
+- Browser check in Chrome with a fake Supabase and synthetic data: journal with 0 to 4 charts at 1440 and 1280 px, home and profile at 390 and 360 px, light and dark, amber palette. Swipe, chart buttons, enlarging, editing, reframing and import pass.
+- **Not tested:** real Supabase data and real charts, thumbnails through `/_next/image`, the Vercel deployment, Safari and iPhone, the installed PWA, blue and sage palettes with the new posts, the Trades "Cards" view, the compact profile, playbook saving, deletions, storage cleanup, Codex.
 
 ## Open issues
 
-- Unknown: whether `NEXT_PUBLIC_TRADING_EXTENSION_ID` is set on Vercel; it is unused and can be removed there.
-- New charts start at `5min` and the first instrument, since detection came from the extension. In the two-column desktop layout, the context and timeframe selects of a new chart are too narrow to show their value (existing issue, more visible now).
+- In the two-column trade form, the context and timeframe selects of a chart are too narrow to show their value.
+- The right-hand panels of the journal overflow their column by about 35 px at 1440 px. This predates the redesign.
+- New charts start at `5min` and the first instrument, since detection came from the extension.
+- In dark mode, inverted charts show solid black candles as solid white. The user has yet to confirm that this reads well.
 - The PWA has only `favicon.ico`; 192 px and 512 px PNG icons are recommended for installation.
 - `/journal` loads every trade summary on each visit; reconsider if the history makes it slow.
+- Unknown: whether `NEXT_PUBLIC_TRADING_EXTENSION_ID` is set on Vercel; it is unused and can be removed there.
 
 **Blockers:** none.
 
-**Next action:** the user reviews the branch, tries it with real data, then merges and pushes. After that, widen the context and timeframe selects of new charts.
+**Next action:** fix any problem the user reports from the live version. Otherwise, widen the context and timeframe selects in `src/components/trades/trade-form.tsx`, for new and existing charts. Done when both values are readable at 1440, 1280 and 390 px without horizontal scroll. Work on a new branch.
 
 ## Resume prompt
 
