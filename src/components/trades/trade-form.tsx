@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardPaste, ImagePlus, SlidersHorizontal, X } from "lucide-react";
+import { ImagePlus, SlidersHorizontal, X } from "lucide-react";
 import { saveTrade } from "@/app/actions/trades";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
@@ -12,10 +12,6 @@ import {
   extractCapturedChart,
   optimizeTradeChart,
 } from "@/lib/images/optimize-trade-chart";
-import {
-  readTradingJournalMetadata,
-  type TradingJournalImageMetadata,
-} from "@/lib/images/trading-journal-metadata";
 import {
   composeTradeChart,
   overwriteTradeChartDate,
@@ -50,8 +46,6 @@ type Chart = {
   crop: CropState;
   cropApplied: boolean;
   compositionCrop?: CropState;
-  originalSize: number;
-  optimized: boolean;
 };
 type ExistingCrop = CropState & {
   id: string;
@@ -78,64 +72,6 @@ const EXECUTION_ERRORS: readonly [ExecutionError, string][] = [
   ["extra_trade", "Extra trade"],
   ["other", "Other"],
 ];
-const TRADING_EXTENSION_ID =
-  process.env.NEXT_PUBLIC_TRADING_EXTENSION_ID ??
-  "khadmipclapgpdhbaaaehgolcoabopji";
-type ExtensionSessionResponse = {
-  schemaVersion?: number;
-  error?: string;
-  expectedCount?: number;
-  tradeDate?: string;
-  screenshots?: ({ name: string; type: string; dataUrl: string } & Partial<
-    Pick<
-      TradingJournalImageMetadata,
-      "symbol" | "timeframe" | "preset" | "capturedAt"
-    >
-  >)[];
-};
-
-function requestCopiedSession() {
-  return new Promise<ExtensionSessionResponse>((resolve, reject) => {
-    const runtime = (
-      window as Window & {
-        chrome?: {
-          runtime?: {
-            lastError?: { message?: string };
-            sendMessage: (
-              extensionId: string,
-              message: unknown,
-              callback: (response: ExtensionSessionResponse) => void,
-            ) => void;
-          };
-        };
-      }
-    ).chrome?.runtime;
-    if (!runtime) {
-      reject(
-        new Error(
-          "Trading Journal extension is not available in this browser.",
-        ),
-      );
-      return;
-    }
-    runtime.sendMessage(
-      TRADING_EXTENSION_ID,
-      { type: "GET_COPIED_SESSION" },
-      (response) => {
-        if (runtime.lastError)
-          reject(
-            new Error(
-              runtime.lastError.message ||
-                "The extension could not be reached.",
-            ),
-          );
-        else
-          resolve(response ?? { error: "The extension returned no session." });
-      },
-    );
-  });
-}
-
 function ChoiceField({
   label,
   value,
@@ -348,10 +284,7 @@ export function TradeForm({
     return extractCapturedChart(captured, chart.capturePreset);
   }
 
-  async function addFiles(
-    files: FileList | null,
-    suppliedMetadata?: (TradingJournalImageMetadata | null)[],
-  ) {
+  async function addFiles(files: FileList | null) {
     if (!files || optimizing) return;
     const available = Math.max(
       0,
@@ -361,7 +294,7 @@ export function TradeForm({
     if (!selected.length) return;
     if (selected.length > available) {
       setUploadError(
-        `Only ${available} chart slot${available === 1 ? " is" : "s are"} available. Remove charts or use a smaller draft session.`,
+        `Only ${available} chart slot${available === 1 ? " is" : "s are"} available. Remove charts or select fewer files.`,
       );
       if (fileInput.current) fileInput.current.value = "";
       return;
@@ -381,39 +314,20 @@ export function TradeForm({
     setUploadError(null);
     if (fileInput.current) fileInput.current.value = "";
     try {
-      const metadata =
-        suppliedMetadata ??
-        (await Promise.all(selected.map(readTradingJournalMetadata)));
-      const firstDetected = metadata.find((value) => value);
-      if (firstDetected && charts.length === 0 && existingCrops.length === 0)
-        setInstrument(firstDetected.symbol);
       const additions: Chart[] = [];
-      for (let index = 0; index < selected.length; index++) {
-        const source = selected[index]!;
-        const embedded = metadata[index];
-        const editableSource = embedded
-          ? await extractCapturedChart(source, embedded.preset)
-          : source;
-        const result = embedded
-          ? {
-              file: editableSource,
-              originalSize: source.size,
-              optimized: true,
-            }
-          : await optimizeTradeChart(source);
+      for (const source of selected) {
+        const file = await optimizeTradeChart(source);
         additions.push({
-          file: result.file,
-          sourceFile: editableSource,
-          url: createChartUrl(result.file),
+          file,
+          sourceFile: source,
+          url: createChartUrl(file),
           contextId: defaultContextId,
-          timeframe: embedded?.timeframe ?? "5min",
-          instrumentSymbol: embedded?.symbol ?? instrument,
-          capturePreset: embedded?.preset ?? "standard",
+          timeframe: "5min",
+          instrumentSymbol: instrument,
+          capturePreset: "standard",
           isComposed: false,
           crop: DEFAULT_CROP,
           cropApplied: false,
-          originalSize: result.originalSize,
-          optimized: result.optimized,
         });
       }
       setCharts([...charts, ...additions]);
@@ -423,58 +337,6 @@ export function TradeForm({
       );
     } finally {
       setOptimizing(false);
-    }
-  }
-
-  async function pasteSession() {
-    if (optimizing) return;
-    setUploadError(null);
-    try {
-      const response = await requestCopiedSession();
-      if (response.error) throw new Error(response.error);
-      if (!response.screenshots?.length)
-        throw new Error("The copied session contains no screens.");
-      if (response.expectedCount !== response.screenshots.length)
-        throw new Error(
-          `Session transfer incomplete: received ${response.screenshots.length} of ${response.expectedCount ?? "?"} screens.`,
-        );
-      if (response.tradeDate) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(response.tradeDate))
-          throw new Error("The copied session contains an invalid trade date.");
-        setDate(response.tradeDate);
-      }
-      const transfer = new DataTransfer();
-      const metadata: (TradingJournalImageMetadata | null)[] = [];
-      for (const screenshot of response.screenshots) {
-        const blob = await (await fetch(screenshot.dataUrl)).blob();
-        transfer.items.add(
-          new File([blob], screenshot.name, {
-            type: screenshot.type || blob.type || "image/png",
-          }),
-        );
-        metadata.push(
-          screenshot.symbol &&
-            screenshot.timeframe &&
-            screenshot.preset &&
-            screenshot.capturedAt
-            ? {
-                signature: "trading-journal-capture",
-                version: 1,
-                symbol: screenshot.symbol,
-                timeframe: screenshot.timeframe,
-                preset: screenshot.preset,
-                capturedAt: screenshot.capturedAt,
-              }
-            : null,
-        );
-      }
-      await addFiles(transfer.files, metadata);
-    } catch (error) {
-      setUploadError(
-        error instanceof Error
-          ? error.message
-          : "The draft session could not be pasted.",
-      );
     }
   }
 
@@ -945,25 +807,13 @@ export function TradeForm({
           )}
         />
         <section className="surface p-5 sm:p-6">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold uppercase tracking-wider">
-                Charts
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                Add up to 6 PNG, JPEG or WebP charts.
-              </p>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={optimizing}
-              onClick={pasteSession}
-            >
-              <ClipboardPaste className="h-4 w-4" />
-              Paste session
-            </Button>
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wider">
+              Charts
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Add up to 6 PNG, JPEG or WebP charts.
+            </p>
           </div>
           <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-primary/20 bg-primary/[0.025] text-muted transition hover:border-primary/45 hover:bg-primary/[0.055] hover:text-primary">
             <ImagePlus className="mb-3 h-6 w-6" />

@@ -1,14 +1,7 @@
 const MAX_DIMENSION = 2560;
 const WEBP_QUALITY = 0.95;
-const FINAL_WEBP_QUALITY = 0.9;
 const EDITABLE_WEBP_QUALITY = 0.98;
 const MINIMUM_SAVING_RATIO = 0.12;
-
-export type OptimizedChart = {
-  file: File;
-  originalSize: number;
-  optimized: boolean;
-};
 
 function webpName(name: string) {
   const dot = name.lastIndexOf(".");
@@ -19,39 +12,6 @@ function canvasToBlob(canvas: HTMLCanvasElement) {
   return new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/webp", WEBP_QUALITY),
   );
-}
-
-export async function encodeFinalTradeChart(file: File): Promise<File> {
-  if (file.type === "image/webp") return file;
-  const bitmap = await createImageBitmap(file, {
-    imageOrientation: "from-image",
-  });
-  try {
-    const canvas = document.createElement("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) throw new Error("Canvas is unavailable");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.imageSmoothingEnabled = true;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, 0, 0);
-    const blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (value) =>
-          value ? resolve(value) : reject(new Error("Could not encode chart")),
-        "image/webp",
-        FINAL_WEBP_QUALITY,
-      ),
-    );
-    return new File([blob], webpName(file.name), {
-      type: "image/webp",
-      lastModified: file.lastModified,
-    });
-  } finally {
-    bitmap.close();
-  }
 }
 
 export async function extractCapturedChart(
@@ -106,9 +66,8 @@ export async function extractCapturedChart(
   }
 }
 
-export async function optimizeTradeChart(file: File): Promise<OptimizedChart> {
-  if (typeof createImageBitmap !== "function")
-    return { file, originalSize: file.size, optimized: false };
+export async function optimizeTradeChart(file: File): Promise<File> {
+  if (typeof createImageBitmap !== "function") return file;
   const bitmap = await createImageBitmap(file, {
     imageOrientation: "from-image",
   });
@@ -123,28 +82,18 @@ export async function optimizeTradeChart(file: File): Promise<OptimizedChart> {
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext("2d", { alpha: true });
-    if (!context) return { file, originalSize: file.size, optimized: false };
+    if (!context) return file;
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
     context.drawImage(bitmap, 0, 0, width, height);
     const blob = await canvasToBlob(canvas);
     if (!blob || blob.size >= file.size * (1 - MINIMUM_SAVING_RATIO))
-      return { file, originalSize: file.size, optimized: false };
-    return {
-      file: new File([blob], webpName(file.name), {
-        type: "image/webp",
-        lastModified: file.lastModified,
-      }),
-      originalSize: file.size,
-      optimized: true,
-    };
+      return file;
+    return new File([blob], webpName(file.name), {
+      type: "image/webp",
+      lastModified: file.lastModified,
+    });
   } finally {
     bitmap.close();
   }
-}
-
-export function formatFileSize(bytes: number) {
-  return bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

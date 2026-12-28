@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { JOURNAL_MODES, normalizeJournalMode } from "@/lib/trading/config";
 import { cn } from "@/lib/utils";
 import type { JournalMode } from "@/types/database";
@@ -33,36 +32,6 @@ export function JournalModeMarker({ mode }: { mode?: JournalMode | null }) {
     >
       {marker.letter}
     </span>
-  );
-}
-export function ModeFilter({
-  active = "all",
-  pathname,
-}: {
-  active?: JournalMode | "all";
-  pathname: string;
-}) {
-  return (
-    <nav
-      aria-label="Journal mode"
-      className="inline-flex rounded-lg border border-primary/10 bg-primary/[0.025] p-1"
-    >
-      {(["all", "live", "study", "practice"] as const).map((mode) => {
-        const config = mode === "all" ? null : JOURNAL_MODES[mode];
-        return (
-          <Link
-            key={mode}
-            href={mode === "all" ? pathname : `${pathname}?mode=${mode}`}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-xs capitalize text-muted transition hover:bg-primary/[0.035] hover:text-foreground",
-              active === mode && (config?.activeClass ?? "filter-chip-active"),
-            )}
-          >
-            {mode}
-          </Link>
-        );
-      })}
-    </nav>
   );
 }
 export function JournalModeSelector({

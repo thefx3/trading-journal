@@ -4,6 +4,7 @@ import {
   matchesTimeframeFilter,
   parseTimeframeFilter,
 } from "./filters";
+import { compareTimeframesDescending } from "./config";
 import type { Trade } from "../../types/database";
 
 function tradeWithTimeframes(...timeframes: string[]) {
@@ -23,6 +24,19 @@ describe("timeframe filters", () => {
     expect(matchesTimeframeFilter(trade, ["1H"])).toBe(true);
     expect(matchesTimeframeFilter(trade, ["1H", "30min"])).toBe(true);
     expect(matchesTimeframeFilter(trade, ["1H", "15min"])).toBe(false);
+  });
+
+  it("keeps one-minute and one-month charts distinct", () => {
+    const trade = tradeWithTimeframes("1min");
+    expect(matchesTimeframeFilter(trade, parseTimeframeFilter("1MIN"))).toBe(
+      true,
+    );
+    expect(matchesTimeframeFilter(trade, parseTimeframeFilter("1M"))).toBe(
+      false,
+    );
+    expect(
+      ["1min", "5min", "1M", "3min"].sort(compareTimeframesDescending),
+    ).toEqual(["1M", "5min", "3min", "1min"]);
   });
 
   it("does not filter when nothing is selected", () => {

@@ -30,22 +30,6 @@ export function normalizeJournalMode(value: unknown): JournalMode {
   return value === "study" || value === "practice" ? value : "live";
 }
 
-export const FUTURES = new Set([
-  "NQ",
-  "MNQ",
-  "ES",
-  "MES",
-  "YM",
-  "MYM",
-  "RTY",
-  "M2K",
-  "GC",
-  "MGC",
-  "CL",
-  "MCL",
-  "SI",
-  "SIL",
-]);
 export const TIMEFRAMES = [
   "1M",
   "1W",
