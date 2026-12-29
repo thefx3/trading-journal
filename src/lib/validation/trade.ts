@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_CHARTS } from "../trading/config";
 
 const optionalString = z.preprocess(
   (value) => (value === "" || value == null ? null : value),
@@ -109,8 +110,9 @@ export const imageMetaSchema = z
         cropRotation: Math.min(180, Math.max(-180, crop.cropRotation)),
       })),
   )
-  .max(6);
+  .max(MAX_CHARTS);
 
+/** Trades saved before the limit of five charts can have six. */
 export const existingImageMetaSchema = z
   .array(
     z

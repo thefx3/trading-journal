@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { MAX_CHARTS } from "@/lib/trading/config";
 import { currentDateInTimezone } from "@/lib/trading/date";
 import {
   existingImageMetaSchema,
@@ -60,8 +61,8 @@ export async function saveTrade(
     if (imageCountError) return { error: imageCountError.message };
     existingImageCount = count ?? 0;
   }
-  if (existingImageCount + files.length > 6)
-    return { error: "A trade can contain up to 6 charts." };
+  if (files.length && existingImageCount + files.length > MAX_CHARTS)
+    return { error: `A trade can contain up to ${MAX_CHARTS} charts.` };
   let imageMeta: unknown;
   try {
     imageMeta = JSON.parse(String(formData.get("imageMeta") || "[]"));

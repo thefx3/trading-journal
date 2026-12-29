@@ -14,6 +14,7 @@ import {
   MarketClock,
   type ClockPreferences,
 } from "@/components/layout/market-clock";
+import { requestLatestTrade } from "@/hooks/use-latest-trade-request";
 import { Button } from "@/components/ui/button";
 import { DESKTOP_MODE } from "@/lib/trading/mode-filter";
 import { cn } from "@/lib/utils";
@@ -111,6 +112,11 @@ export function MobileNavigation() {
             key={href}
             href={href}
             prefetch
+            onNavigate={(event) => {
+              if (href !== "/journal" || pathname !== href) return;
+              event.preventDefault();
+              requestLatestTrade();
+            }}
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex flex-col items-center justify-center gap-0.5 text-[13px] leading-tight",

@@ -1,3 +1,10 @@
+import { format, parseISO, startOfWeek } from "date-fns";
+
+/** The Monday of a "yyyy-MM-dd" date. */
+export function weekStart(date: string) {
+  return format(startOfWeek(parseISO(date), { weekStartsOn: 1 }), "yyyy-MM-dd");
+}
+
 export function currentDateInTimezone(timezone: string, date = new Date()) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {

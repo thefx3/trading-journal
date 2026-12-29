@@ -49,7 +49,7 @@ export function CalendarExplorer({
         isSameYear(firstDay, parseISO(todayKey)) ? "MMMM" : "MMMM yyyy",
       )}
       meta={
-        <span className="flex items-center">
+        <span className="flex items-baseline">
           <button
             type="button"
             aria-label="Previous month"
@@ -128,7 +128,7 @@ function MonthSummary({ trades }: { trades: Trade[] }) {
   return (
     <dl
       aria-label="Live trades of the month"
-      className="flex justify-between gap-x-2 max-lg:mt-3 max-lg:w-[calc(100vw-40px)] lg:gap-x-9"
+      className="flex justify-between gap-x-2 max-lg:mb-1.5 max-lg:mt-3 max-lg:w-[calc(100vw-40px)] lg:gap-x-9"
     >
       <Stat label="total">
         <RValue value={metrics.totalR} />

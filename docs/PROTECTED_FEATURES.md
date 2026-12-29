@@ -16,7 +16,7 @@ Changing any behaviour below needs the user's explicit approval.
 - Modes: `live`, `study`, `practice`.
 - An invalid setup forces a bad execution; a bad execution requires a primary error; a good one has none.
 - No future dates, evaluated in the user's timezone.
-- Up to 6 charts per trade, PNG/JPEG/WebP, 10 MB each. New charts must be framed before saving.
+- Up to 5 charts per trade (`MAX_CHARTS`), PNG/JPEG/WebP, 10 MB each. New charts must be framed before saving. Older trades with 6 charts keep them and stay editable.
 - Uploads are removed again if saving the trade fails.
 
 ## Features

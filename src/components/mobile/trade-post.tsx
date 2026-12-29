@@ -12,14 +12,22 @@ export function MobileTradePost({
   trade,
   href,
   priority,
+  loading = false,
+  onRetry,
 }: {
   trade: Trade;
   href: string;
   priority?: boolean;
+  /** Keeps the place of charts whose URL has not arrived yet. */
+  loading?: boolean;
+  /** Set when the last loading failed. */
+  onRetry?: () => void;
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const images = orderTradeCharts(
-    trade.images.filter((image) => Boolean(image.signed_url)),
+    loading
+      ? trade.images
+      : trade.images.filter((image) => Boolean(image.signed_url)),
   );
   const chart = { images, symbol: trade.instrument.symbol };
   return (
@@ -27,13 +35,22 @@ export function MobileTradePost({
       <div className="px-5">
         <TradeHeading trade={trade} href={href} size="medium" />
       </div>
+      {loading && onRetry ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="h-11 px-5 text-left text-negative"
+        >
+          The charts could not be loaded. Try again
+        </button>
+      ) : null}
       {images.length ? (
         <ChartCarousel
           {...chart}
           date={trade.trade_date}
           priority={priority}
           chartAction="Enlarge"
-          onChartClick={setOpenIndex}
+          onChartClick={(index) => !loading && setOpenIndex(index)}
           className="pt-3"
           tabsClassName="px-5 pt-2"
         />

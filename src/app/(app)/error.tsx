@@ -12,7 +12,7 @@ export default function ErrorPage({
 }) {
   return (
     <EmptyState className="min-h-[60vh]">
-      <h1 className="text-2xl font-semibold text-foreground">
+      <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground">
         Your data could not be loaded.
       </h1>
       <p className="mx-auto mt-2 max-w-md">{error.message}</p>

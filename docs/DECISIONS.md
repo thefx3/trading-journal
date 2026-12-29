@@ -2,6 +2,14 @@
 
 Newest first. Add an entry only when the reason is not obvious from the code.
 
+## 2026-12-29 — Mobile weeks, five charts
+
+The user asked to swipe the dates of the mobile home. The feed now holds every trade, like the desktop one, instead of loading four weeks at a time: a swipe can then reach any week at once. Weeks without a trade in the current mode are not in the strip, so the feed always has a trade to show.
+
+The strip is `dir="rtl"` so that the browser opens it on the latest week before any script runs.
+
+The limit went from 6 to 5 charts per trade, for new charts only: nothing stored was changed.
+
 ## 2026-12-28 — Journal order and chart size
 
 The desktop feed runs from the oldest day to the latest, because the week panel beside it runs from Monday to Sunday: scrolling and the panel now move the same way. The mobile home and the other lists stay newest first.

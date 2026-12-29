@@ -1,13 +1,17 @@
 "use client";
 
 import { format, isSameYear, parseISO } from "date-fns";
-import { useEffect, useRef, useState } from "react";
-import { loadOlderMobileFeed } from "@/app/actions/feed";
+import { useEffect, useEffectEvent, useState } from "react";
 import { ModeFilterSelect } from "@/components/layout/mode-filter-select";
+import { PageHeader } from "@/components/layout/page";
 import { MobileTradePost } from "@/components/mobile/trade-post";
 import { MobileWeekStrip } from "@/components/mobile/week-strip";
 import { RValue } from "@/components/trades/result";
+import { useLatestTradeRequest } from "@/hooks/use-latest-trade-request";
+import { useLoadedTrades } from "@/hooks/use-loaded-trades";
 import { useModeFilter } from "@/hooks/use-mode-filter";
+import { useSnapScroll } from "@/hooks/use-snap-scroll";
+import { weekStart } from "@/lib/trading/date";
 import type { MonthlyR } from "@/lib/trading/metrics";
 import {
   filterByMode,
@@ -18,15 +22,11 @@ import {
 } from "@/lib/trading/mode-filter";
 import type { Trade } from "@/types/database";
 
-function mergeTrades(current: Trade[], incoming: Trade[]) {
-  const byId = new Map(current.map((trade) => [trade.id, trade]));
-  for (const trade of incoming) byId.set(trade.id, trade);
-  return [...byId.values()].toSorted(
-    (a, b) =>
-      b.trade_date.localeCompare(a.trade_date) ||
-      b.created_at.localeCompare(a.created_at),
-  );
-}
+/** Trades whose charts load around the one on screen. */
+const TRADES_BEFORE = 2;
+const TRADES_AFTER = 4;
+/** Trades drawn around the one on screen; the others keep their place. */
+const TRADES_DRAWN = 6;
 
 function monthTotal(monthlyR: MonthlyR, date: string, mode: ModeFilter) {
   const month = monthlyR[date.slice(0, 7)];
@@ -36,166 +36,199 @@ function monthTotal(monthlyR: MonthlyR, date: string, mode: ModeFilter) {
     : month[mode];
 }
 
-/** One trade per screen, latest first. The header follows the scroll. */
+/**
+ * One trade per screen, latest first. The feed and the week strip follow each
+ * other. `trades` have no chart URL: every day can be reached at once, and the
+ * charts load when the feed comes near them.
+ */
 export function MobileHomeFeed({
-  initialTrades,
-  initialOldestWeekStart,
-  initialHasMore,
+  trades,
+  initialLoaded,
   monthlyR,
   todayKey,
 }: {
-  initialTrades: Trade[];
-  initialOldestWeekStart: string;
-  initialHasMore: boolean;
+  trades: Trade[];
+  initialLoaded: Trade[];
   monthlyR: MonthlyR;
   todayKey: string;
 }) {
   const [mode] = useModeFilter(MOBILE_MODE);
-  const [trades, setTrades] = useState(initialTrades);
-  const [oldestWeekStart, setOldestWeekStart] = useState(
-    initialOldestWeekStart,
+  const charts = useLoadedTrades(initialLoaded);
+  return (
+    // Each mode opens on its latest trade.
+    <ModeFeed
+      key={mode}
+      mode={mode}
+      visible={filterByMode(trades, mode)}
+      charts={charts}
+      monthlyR={monthlyR}
+      todayKey={todayKey}
+    />
   );
-  const [hasMore, setHasMore] = useState(initialHasMore);
-  const [error, setError] = useState<string>();
-  const [retryToken, setRetryToken] = useState(0);
-  const [activeId, setActiveId] = useState<string>();
-  const feedRef = useRef<HTMLDivElement>(null);
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const loadingRef = useRef(false);
+}
 
-  const visible = filterByMode(trades, mode);
-  const active = visible.find((trade) => trade.id === activeId) ?? visible[0];
-  const activeDate = active?.trade_date ?? todayKey;
+function ModeFeed({
+  mode,
+  visible,
+  charts: { loaded, failed, load },
+  monthlyR,
+  todayKey,
+}: {
+  mode: ModeFilter;
+  /** The trades of this mode, latest first. */
+  visible: Trade[];
+  charts: ReturnType<typeof useLoadedTrades>;
+  monthlyR: MonthlyR;
+  todayKey: string;
+}) {
+  const [activeId, setActiveId] = useState<string>();
+  const activeIndex = Math.max(
+    visible.findIndex((trade) => trade.id === activeId),
+    0,
+  );
+  const activeDate = visible[activeIndex]?.trade_date ?? todayKey;
   const dailyR = new Map<string, number>();
   for (const { trade_date, realized_r } of visible)
     dailyR.set(
       trade_date,
       (dailyR.get(trade_date) ?? 0) + Number(realized_r ?? 0),
     );
+  // Weeks without a trade are skipped, as in the desktop journal.
+  const weeks = [...new Set([...dailyR.keys()].map(weekStart))];
+  if (!weeks.length) weeks.push(weekStart(todayKey));
+  const activeWeek = weeks.indexOf(weekStart(activeDate));
 
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasMore) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (
-          loadingRef.current ||
-          !entries.some((entry) => entry.isIntersecting)
+  const showPage = (index: number) => setActiveId(visible[index]?.id);
+  const {
+    ref: feedRef,
+    handlers: feedHandlers,
+    goTo: scrollFeed,
+    currentPage: feedPage,
+  } = useSnapScroll("y", showPage);
+
+  function goToTrade(index: number) {
+    if (index < 0) return;
+    showPage(index);
+    scrollFeed(index);
+  }
+
+  /** The latest trade of a week. */
+  const firstOfWeek = (week: number) =>
+    visible.findIndex((trade) => weekStart(trade.trade_date) === weeks[week]);
+
+  const {
+    ref: stripRef,
+    handlers: stripHandlers,
+    goTo: scrollStrip,
+    isBusy: isStripBusy,
+  } = useSnapScroll(
+    "x",
+    // The title and the days follow the finger, the feed comes when it stops.
+    (week) => {
+      if (week !== activeWeek) showPage(firstOfWeek(week));
+    },
+    (week) => {
+      const read = feedPage();
+      const readTrade = visible[read];
+      // Swiped away and back: keep the trade that was being read.
+      goToTrade(
+        readTrade && weekStart(readTrade.trade_date) === weeks[week]
+          ? read
+          : firstOfWeek(week),
+      );
+    },
+  );
+
+  const followFeed = useEffectEvent(() => {
+    if (!isStripBusy()) scrollStrip(activeWeek);
+  });
+  useEffect(() => followFeed(), [activeWeek]);
+
+  useLatestTradeRequest(() => goToTrade(0));
+
+  // Once the feed settles, load the charts around.
+  const settle = useEffectEvent(() => {
+    // The view is also mounted, but hidden, on large screens.
+    if (!feedRef.current?.clientHeight) return;
+    void load(
+      visible
+        .slice(
+          Math.max(0, activeIndex - TRADES_BEFORE),
+          activeIndex + TRADES_AFTER + 1,
         )
-          return;
-        loadingRef.current = true;
-        setError(undefined);
-        loadOlderMobileFeed(oldestWeekStart)
-          .then((page) => {
-            setTrades((current) => mergeTrades(current, page.trades));
-            setOldestWeekStart(page.nextBefore);
-            setHasMore(page.hasMore);
-          })
-          .catch((reason: unknown) =>
-            setError(
-              reason instanceof Error
-                ? reason.message
-                : "Older trades could not be loaded.",
-            ),
-          )
-          .finally(() => {
-            loadingRef.current = false;
-          });
-      },
-      // Two trades ahead of the last one.
-      { root: feedRef.current, rootMargin: "200% 0px" },
+        .map((trade) => trade.id),
     );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasMore, mode, oldestWeekStart, retryToken]);
-
-  function syncActive(feed: HTMLDivElement) {
-    const index = Math.min(
-      Math.round(feed.scrollTop / Math.max(feed.clientHeight, 1)),
-      visible.length - 1,
-    );
-    if (visible[index]) setActiveId(visible[index].id);
-  }
-
-  function scrollToDate(date: string) {
-    const feed = feedRef.current;
-    const index = visible.findIndex((trade) => trade.trade_date === date);
-    if (!feed || index < 0) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    feed.scrollTo({
-      top: index * feed.clientHeight,
-      behavior: calm ? "auto" : "smooth",
-    });
-  }
+  });
+  useEffect(() => {
+    const timer = setTimeout(settle, 150);
+    return () => clearTimeout(timer);
+  }, [activeIndex]);
 
   const month = parseISO(activeDate);
   return (
     <div className="flex h-[calc(100dvh-var(--mobile-nav)-env(safe-area-inset-bottom)-env(safe-area-inset-top))] flex-col">
-      <header className="shrink-0 border-b border-border px-4 pb-3.5 pt-3">
-        <div className="mb-3 flex h-11 items-center gap-3 px-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.03em]">
-            {format(
-              month,
-              isSameYear(month, parseISO(todayKey)) ? "MMMM" : "MMMM yyyy",
-            )}
-          </h1>
-          <ModeFilterSelect fallback={MOBILE_MODE} />
-          <RValue
-            value={monthTotal(monthlyR, activeDate, mode)}
-            className="ml-auto text-[17px]"
+      <div className="shrink-0 border-b border-border px-5 pb-3.5 pt-4">
+        <PageHeader
+          title={format(
+            month,
+            isSameYear(month, parseISO(todayKey)) ? "MMMM" : "MMM yyyy",
+          )}
+          meta={<ModeFilterSelect fallback={MOBILE_MODE} />}
+          actions={
+            <RValue
+              value={monthTotal(monthlyR, activeDate, mode)}
+              className="text-[17px]"
+            />
+          }
+        />
+        <div className="mt-3">
+          <MobileWeekStrip
+            weeks={weeks}
+            activeWeek={activeWeek}
+            activeDate={activeDate}
+            dailyR={dailyR}
+            scroll={{ ref: stripRef, handlers: stripHandlers }}
+            onSelect={(date) =>
+              goToTrade(visible.findIndex((trade) => trade.trade_date === date))
+            }
           />
         </div>
-        <MobileWeekStrip
-          activeDate={activeDate}
-          dailyR={dailyR}
-          onSelect={scrollToDate}
-        />
-      </header>
+      </div>
       <div
-        key={mode}
         ref={feedRef}
+        {...feedHandlers}
         tabIndex={0}
         role="region"
         aria-label="Trades, one per screen"
-        onScroll={(event) => syncActive(event.currentTarget)}
         className="min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none]"
       >
-        {visible.map((trade, index) => (
-          <div key={trade.id} className="h-full snap-start snap-always">
-            <MobileTradePost
-              trade={trade}
-              href={mobileModeHref(`/journal/${trade.trade_date}`, mode)}
-              priority={index === 0}
-            />
-          </div>
-        ))}
-        <div
-          ref={sentinelRef}
+        {visible.map((summary, index) => {
+          const trade = loaded.get(summary.id);
+          return (
+            <div key={summary.id} className="h-full snap-start snap-always">
+              {trade || Math.abs(index - activeIndex) <= TRADES_DRAWN ? (
+                <MobileTradePost
+                  trade={trade ?? summary}
+                  href={mobileModeHref(`/journal/${summary.trade_date}`, mode)}
+                  priority={index === 0}
+                  loading={!trade}
+                  onRetry={failed ? () => void load([summary.id]) : undefined}
+                />
+              ) : null}
+            </div>
+          );
+        })}
+        <p
           className={
             visible.length
               ? "grid h-14 snap-end place-items-center text-sm text-muted"
               : "grid h-full place-items-center text-[17px] text-muted"
           }
         >
-          {error ? (
-            <button
-              type="button"
-              onClick={() => {
-                setError(undefined);
-                setRetryToken((value) => value + 1);
-              }}
-              className="px-5 text-negative"
-            >
-              {error} Tap to retry.
-            </button>
-          ) : hasMore ? (
-            "Loading older trades…"
-          ) : visible.length ? (
-            "Beginning of your journal"
-          ) : (
-            `${noTradeLabel(mode)} yet`
-          )}
-        </div>
+          {visible.length
+            ? "Beginning of your journal"
+            : `${noTradeLabel(mode)} yet`}
+        </p>
       </div>
     </div>
   );

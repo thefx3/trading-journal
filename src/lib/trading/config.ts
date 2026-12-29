@@ -10,6 +10,9 @@ export function normalizeJournalMode(value: unknown): JournalMode {
   return value === "study" || value === "practice" ? value : "live";
 }
 
+/** Charts of a trade. Older trades can have six: they stay editable. */
+export const MAX_CHARTS = 5;
+
 export const TIMEFRAMES = [
   "1M",
   "1W",

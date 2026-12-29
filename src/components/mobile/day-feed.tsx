@@ -4,6 +4,7 @@ import { format, parseISO } from "date-fns";
 import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ModeFilterSelect } from "@/components/layout/mode-filter-select";
+import { BACK_LINK, PageHeader } from "@/components/layout/page";
 import { MobileTradePost } from "@/components/mobile/trade-post";
 import { RValue } from "@/components/trades/result";
 import { EmptyState } from "@/components/ui/message";
@@ -32,26 +33,24 @@ export function MobileDayFeed({
   );
   return (
     <>
-      <header className="border-b border-border px-5 pb-3 pt-1">
+      <div className="border-b border-border px-5 pb-3 pt-4">
         <button
           type="button"
           onClick={() => router.back()}
-          className="-ml-1.5 flex h-11 items-center gap-1 text-muted"
+          className={BACK_LINK}
         >
           <ChevronLeft aria-hidden className="size-4" />
           Back
         </button>
-        <div className="flex items-baseline justify-between gap-3">
-          <h1 className="text-2xl font-semibold leading-tight tracking-[-0.03em]">
-            {format(parseISO(date), "EEE d MMMM yyyy")}
-          </h1>
-          <RValue value={totalR} className="text-[17px]" />
-        </div>
+        <PageHeader
+          title={format(parseISO(date), "EEE d MMM yyyy")}
+          actions={<RValue value={totalR} className="text-[17px]" />}
+        />
         <div className="flex items-center justify-between text-muted">
           <ModeFilterSelect fallback={MOBILE_MODE} />
           {countLabel(visible.length, "trade")}
         </div>
-      </header>
+      </div>
       {visible.length ? (
         <div className="divide-y divide-border">
           {visible.map((trade, index) => (

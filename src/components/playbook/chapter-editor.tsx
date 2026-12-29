@@ -218,7 +218,9 @@ export function ChapterEditor({
         <section key={section.id}>
           <header className="mb-3 flex min-h-11 items-center gap-1">
             {section.kind === "course" ? (
-              <h2 className="text-[17px] font-semibold">Course</h2>
+              <h2 className="text-[17px] font-semibold tracking-[-0.01em]">
+                Course
+              </h2>
             ) : (
               <Input
                 value={section.title}

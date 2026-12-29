@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/ui/message";
 export default function NotFound() {
   return (
     <EmptyState className="min-h-[60vh]">
-      <h1 className="text-2xl font-semibold text-foreground">
+      <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground">
         Trade not found
       </h1>
       <p className="mt-2">

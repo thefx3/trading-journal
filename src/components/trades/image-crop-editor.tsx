@@ -213,7 +213,7 @@ export function ImageCropEditor({
         >
           <header className="flex items-start justify-between gap-4 px-5 py-4">
             <div>
-              <Dialog.Title className="text-[17px] font-semibold">
+              <Dialog.Title className="text-[17px] font-semibold tracking-[-0.01em]">
                 Frame chart, {preset === "wide" ? "16:9" : "4:3"}
               </Dialog.Title>
               <Dialog.Description className="text-sm text-muted">

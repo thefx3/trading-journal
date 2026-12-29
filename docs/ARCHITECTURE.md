@@ -4,11 +4,11 @@
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `src/app/(app)/`                            | Authenticated routes: journal, calendar, trades, playbook, profile, settings                                         |
 | `src/app/login/`, `src/app/manifest.ts`     | Sign-in; PWA manifest                                                                                                |
-| `src/app/actions/`                          | Server Actions: every mutation, plus the trades loaded while scrolling (`feed.ts`)                                   |
+| `src/app/actions/`                          | Server Actions: every mutation, plus the charts loaded while scrolling (`feed.ts`)                                   |
 | `src/proxy.ts`                              | Session refresh and redirects for protected routes                                                                   |
 | `src/components/<domain>/`                  | UI by domain: `journal`, `calendar`, `trades`, `charts`, `playbook`, `settings`, `mobile`, `layout`, `theme`, `auth` |
 | `src/components/ui/`                        | Shared primitives: buttons, fields, text choices, popover, dialog, messages, date pickers                            |
-| `src/hooks/`                                | State kept in the URL: `useUrlQuery`, `useModeFilter`                                                                |
+| `src/hooks/`                                | State kept in the URL (`useUrlQuery`, `useModeFilter`), charts loaded on the way, snap scrolling (`useSnapScroll`)   |
 | `src/lib/supabase/`                         | Server client and all read queries (`queries.ts`)                                                                    |
 | `src/lib/trading/`                          | Pure domain logic: metrics, filters, mode filter, chart order, dates, sessions, display format, profile              |
 | `src/lib/images/`                           | Browser-side chart optimization and composition (Canvas)                                                             |
@@ -26,7 +26,9 @@ Mobile and desktop are separate component trees on some pages (`lg:hidden` / `hi
 
 The mode, the filters, the selected day and the month live in the URL. Changing them does not call the server.
 
-The desktop journal receives every trade without chart URLs. Each trade keeps its final height, so any day can be reached at once, and `useLoadedTrades` fetches the signed URLs around the day being read. The mobile feed loads older weeks page by page.
+Both journal feeds, desktop and mobile, receive every trade without chart URLs. Each trade keeps its final height, so any day can be reached at once, and `useLoadedTrades` fetches the signed URLs around the trade being read.
+
+On the mobile home, the feed and the week strip are two `useSnapScroll` scrollers that drive each other. The hook reports only what the user scrolls, never what `goTo` does: this is what prevents a loop. The Home tab, when the feed is already open, calls `requestLatestTrade` instead of navigating.
 
 ## Chart images
 

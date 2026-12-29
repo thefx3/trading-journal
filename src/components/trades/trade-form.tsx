@@ -8,7 +8,11 @@ import { Row } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/message";
 import { TextSelect } from "@/components/ui/text-select";
 import { mainChart } from "@/lib/trading/charts";
-import { JOURNAL_MODES, SESSION_LABELS } from "@/lib/trading/config";
+import {
+  JOURNAL_MODES,
+  MAX_CHARTS,
+  SESSION_LABELS,
+} from "@/lib/trading/config";
 import { countLabel } from "@/lib/trading/format";
 import { cn } from "@/lib/utils";
 import {
@@ -62,7 +66,6 @@ type ExistingCrop = CropState & {
   sourceUrl?: string;
   compositionCrop?: CropState;
 };
-const MAX_CHARTS = 6;
 const MAX_CHART_SIZE = 10 * 1024 * 1024;
 const CHART_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const EXECUTION_ERRORS: readonly [ExecutionError, string][] = [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { imageMetaSchema, tradeSchema } from "./trade";
+import { existingImageMetaSchema, imageMetaSchema, tradeSchema } from "./trade";
 
 const baseTrade = {
   instrumentId: "550e8400-e29b-41d4-a716-446655440000",
@@ -67,16 +67,25 @@ describe("imageMetaSchema", () => {
     aspectRatio: "4:3",
   };
 
-  it("accepts six composed charts", () => {
+  it("accepts five composed charts", () => {
     expect(
-      imageMetaSchema.safeParse(Array.from({ length: 6 }, () => image)).success,
+      imageMetaSchema.safeParse(Array.from({ length: 5 }, () => image)).success,
     ).toBe(true);
   });
 
-  it("rejects more than six charts", () => {
+  it("rejects more than five charts", () => {
     expect(
-      imageMetaSchema.safeParse(Array.from({ length: 7 }, () => image)).success,
+      imageMetaSchema.safeParse(Array.from({ length: 6 }, () => image)).success,
     ).toBe(false);
+  });
+
+  it("keeps older trades with six charts editable", () => {
+    const existing = { ...image, id: image.contextId };
+    expect(
+      existingImageMetaSchema.safeParse(
+        Array.from({ length: 6 }, () => existing),
+      ).success,
+    ).toBe(true);
   });
 
   it("preserves a chart zoomed out inside its final frame", () => {

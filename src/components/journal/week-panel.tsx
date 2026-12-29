@@ -4,8 +4,10 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { addDays, format, isSameYear, parseISO, startOfWeek } from "date-fns";
 import { useState, type ReactNode } from "react";
 import { RValue } from "@/components/trades/result";
+import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TextPopover } from "@/components/ui/text-popover";
+import { weekStart } from "@/lib/trading/date";
 import { countLabel } from "@/lib/trading/format";
 import { calculateWeeklyOverview } from "@/lib/trading/metrics";
 import type { ModeFilter } from "@/lib/trading/mode-filter";
@@ -44,6 +46,7 @@ export function WeekPanel({
   const firstDay = days[0]!;
   const lastDay = days[6]!;
   const tradedDays = [...tradesByDate.keys()];
+  const latestDay = tradedDays.at(-1);
   // Weeks without a trade are skipped.
   const newerDay = tradedDays.find((day) => day > lastDay);
   const previousDay = tradedDays.findLast((day) => day < firstDay);
@@ -66,7 +69,7 @@ export function WeekPanel({
       className="sticky top-(--desktop-header) h-[calc(100dvh-var(--desktop-header))] overflow-y-auto border-r border-border px-3 py-5"
     >
       <div className="flex h-9 items-center pl-3 pr-0.5">
-        <h1 className="mr-auto text-[17px] font-semibold tracking-[-0.02em]">
+        <h1 className="mr-auto text-[17px] font-semibold tracking-[-0.01em]">
           {weekTitle(days, todayKey)}
         </h1>
         <TextPopover
@@ -130,14 +133,21 @@ export function WeekPanel({
             className="text-[19px] tracking-[-0.02em]"
           />
         </p>
-        <div className="mt-2 text-muted">{children}</div>
+        <div className="mt-2 flex justify-between text-muted">
+          {children}
+          {latestDay && latestDay !== activeDate ? (
+            <Button
+              type="button"
+              className="text-primary"
+              onClick={() => onJump(latestDay)}
+            >
+              {latestDay === todayKey ? "Today" : "Latest trade"}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </section>
   );
-}
-
-function weekStart(date: string) {
-  return format(startOfWeek(parseISO(date), { weekStartsOn: 1 }), "yyyy-MM-dd");
 }
 
 /** "21 to 27 December", "28 Dec to 3 Jan"; the year when it is not this one. */

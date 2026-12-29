@@ -4,7 +4,9 @@ import { format, parseISO } from "date-fns";
 import Link from "next/link";
 import { ChartCanvas } from "@/components/charts/chart-canvas";
 import { ModeFilterSelect } from "@/components/layout/mode-filter-select";
+import { PageHeader } from "@/components/layout/page";
 import { RValue } from "@/components/trades/result";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/message";
 import { Stat } from "@/components/ui/stat";
 import { useModeFilter } from "@/hooks/use-mode-filter";
@@ -51,18 +53,19 @@ export function MobileProfileGrid({
     : 0;
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <header className="flex h-11 items-center gap-3 px-5 pt-4">
-        <h1 className="text-2xl font-semibold tracking-[-0.03em]">Profile</h1>
-        <ModeFilterSelect fallback={MOBILE_MODE} />
-        <Link
-          href="/settings"
-          className="ml-auto flex h-11 items-center font-medium"
-        >
-          Settings
-        </Link>
-      </header>
-      <dl className="flex justify-between px-5 pb-5 pt-6">
+    <div className="pt-4 lg:mx-5 lg:max-w-3xl lg:pt-6">
+      <div className="px-5">
+        <PageHeader
+          title="Profile"
+          meta={<ModeFilterSelect fallback={MOBILE_MODE} />}
+          actions={
+            <Button asChild>
+              <Link href="/settings">Settings</Link>
+            </Button>
+          }
+        />
+      </div>
+      <dl className="flex justify-between px-5 pb-5 pt-3">
         <Stat label="win rate">{winRate}%</Stat>
         <Stat label="total">
           <RValue value={totalR} />
