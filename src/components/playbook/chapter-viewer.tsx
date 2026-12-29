@@ -5,31 +5,10 @@ import Image from "next/image";
 import { useState } from "react";
 import { FullScreenDialog } from "@/components/ui/full-screen-dialog";
 import { EmptyState } from "@/components/ui/message";
+import { listSections } from "@/lib/playbook";
 import { countLabel } from "@/lib/trading/format";
 import { cn } from "@/lib/utils";
 import type { PlaybookSection } from "@/types/database";
-
-/** Titles, displayable slides and position of each section in the chapter. */
-function listSections(sections: PlaybookSection[]) {
-  const entries = [];
-  let examples = 0;
-  let firstIndex = 0;
-  for (const section of sections) {
-    if (section.kind === "example") examples += 1;
-    const slides = section.slides.filter((slide) => slide.signed_url);
-    entries.push({
-      id: section.id,
-      title:
-        section.kind === "course"
-          ? "Course"
-          : section.title || `Example ${examples}`,
-      slides,
-      firstIndex,
-    });
-    firstIndex += slides.length;
-  }
-  return entries;
-}
 
 /** The sections on the left, one large slide on the right. */
 export function ChapterViewer({ sections }: { sections: PlaybookSection[] }) {

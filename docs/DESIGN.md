@@ -23,6 +23,7 @@ An R whose stem is a candle, in `#ededef` and `#8fb0ff` on `#161618`. Source: `s
 - Desktop journal: one feed of every traded day, in the same order as the week panel: older above, recent below. It opens at the bottom, on the latest day; scroll up to go back. The panel on the left shows the week of the day being read, Monday to Sunday, and its result; it follows the scroll and jumps to a day, a week or a date. Away from the latest day, a link beside Filters goes back to it: "Today", or "Latest trade" when there is no trade today.
 - Mobile home: one trade per screen. The month, its result and the week strip follow the scroll. Swiping the strip goes to other weeks, the latest on the right, and the feed opens the latest trade of that week. The Home tab goes back to the latest trade.
 - Mobile profile: always three posts per row, 3:4 like Instagram, with a band for date, symbol and result.
+- Playbook: "Save offline" opens a list of checkboxes: whole playbook, chapter, section. Ticking saves at once, clearing removes.
 
 ## Trades and charts
 

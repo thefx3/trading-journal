@@ -5,9 +5,18 @@
 const STATIC = "risknote-static-v1";
 const PAGES = "risknote-pages-v1";
 const IMAGES = "risknote-images-v1";
+/** What the user chose to keep: never removed to make room. */
+const SAVED = "risknote-saved-v1";
 const OFFLINE_PAGE = "/offline.html";
 
-const LIMITS = { [STATIC]: 300, [PAGES]: 60, [IMAGES]: 400 };
+const LIMITS = {
+  [STATIC]: 300,
+  [PAGES]: 60,
+  [IMAGES]: 400,
+  [SAVED]: Infinity,
+};
+/** Images downloaded at the same time when the user saves a chapter. */
+const PARALLEL = 4;
 /** Pages to read. Forms and settings are never saved. */
 const READABLE =
   /^\/(journal(\/calendar|\/\d{4}-\d{2}-\d{2})?|trades(\/[0-9a-f-]{36})?|playbook(\/[0-9a-f-]{36})?|profile)$/;
@@ -61,6 +70,8 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data?.type === "save-pages")
     event.waitUntil(savePages(event.data.paths));
+  if (event.data?.type === "save-slides")
+    event.waitUntil(saveSlides(event.data, event.ports[0]));
 });
 
 async function put(name, key, response) {
@@ -94,7 +105,7 @@ async function openPage(event, url) {
         .then((response) => keepPage(url.pathname, response.clone()))
         .catch(() => {}),
     );
-  const copy = await match(PAGES, url.pathname);
+  const copy = await latestPage(url.pathname);
   try {
     return await (copy ? Promise.race([network, giveUp()]) : network);
   } catch {
@@ -103,13 +114,20 @@ async function openPage(event, url) {
   }
 }
 
+/** A saved chapter can be older or newer than its last visit. */
+async function latestPage(path) {
+  const copies = await Promise.all([match(PAGES, path), match(SAVED, path)]);
+  const savedAt = (copy) => Number(copy.headers.get(SAVED_AT));
+  return copies.filter(Boolean).sort((a, b) => savedAt(b) - savedAt(a))[0];
+}
+
 function giveUp() {
   return new Promise((_, reject) =>
     setTimeout(() => reject(new Error("Too slow")), PATIENCE_MS),
   );
 }
 
-async function keepPage(path, response) {
+async function keepPage(path, response, name = PAGES) {
   if (
     !response.ok ||
     response.redirected ||
@@ -121,7 +139,7 @@ async function keepPage(path, response) {
     "content-type": "text/html; charset=utf-8",
     [SAVED_AT]: String(Date.now()),
   };
-  await put(PAGES, path, new Response(html, { headers }));
+  await put(name, path, new Response(html, { headers }));
   return html;
 }
 
@@ -150,16 +168,16 @@ async function savePages(paths) {
 }
 
 /** The scripts of a page and, if asked, its images. */
-async function saveAssets(html, withImages) {
+async function saveAssets(html, withImages, name = STATIC) {
   const files = new Set(
     html.match(
       /\/_next\/static\/[\w./~%@()-]+\.(?:js|css|woff2)(?:\?dpl=[\w-]+)?/g,
     ),
   );
   for (const file of files) {
-    if (await match(STATIC, file)) continue;
-    const response = await fetch(file);
-    if (response.ok) await put(STATIC, file, response);
+    if (await match(name, file)) continue;
+    const response = (await match(STATIC, file)) ?? (await fetch(file));
+    if (response.ok) await put(name, file, response);
   }
   if (!withImages) return;
   const sources = new Set(
@@ -176,9 +194,43 @@ async function saveAssets(html, withImages) {
     const url = new URL(source, self.location.origin);
     if (url.searchParams.get("w") !== SAVED_WIDTH) continue;
     // Requested once: the token changes, the file does not.
-    if (await match(IMAGES, imageKey(url))) continue;
+    const key = imageKey(url);
+    if ((await match(IMAGES, key)) || (await match(SAVED, key))) continue;
     const response = await fetch(url);
-    if (response.ok) await put(IMAGES, imageKey(url), response);
+    if (response.ok) await put(IMAGES, key, response);
+  }
+}
+
+/**
+ * Slides chosen in the playbook, with their chapter page. Each one is answered
+ * on `port`, then `{ ok }`: here a failure must be told.
+ */
+async function saveSlides({ path, slides }, port) {
+  try {
+    const page = await fetch(path, { headers: { accept: "text/html" } });
+    const html = await keepPage(path, page, SAVED);
+    if (!html) throw new Error("No page");
+    await saveAssets(html, false, SAVED);
+    const cache = await caches.open(SAVED);
+    const queue = [...slides];
+    const work = async () => {
+      for (let slide = queue.shift(); slide; slide = queue.shift()) {
+        const url = new URL(
+          `/_next/image?url=${encodeURIComponent(slide)}&w=${SAVED_WIDTH}&q=75`,
+          self.location.origin,
+        );
+        const key = imageKey(url);
+        const response = (await match(IMAGES, key)) ?? (await fetch(url));
+        if (!response.ok) throw new Error("No image");
+        await cache.put(key, response);
+        port.postMessage({ saved: slide });
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLEL }, work));
+    // `put` hides a full device.
+    port.postMessage({ ok: Boolean(await match(SAVED, path)) });
+  } catch {
+    port.postMessage({ ok: false });
   }
 }
 
@@ -187,9 +239,15 @@ async function saveAssets(html, withImages) {
 async function openStatic(event, url) {
   const copy = await match(STATIC, url.href);
   if (copy) return copy;
-  const response = await fetch(event.request);
-  if (response.ok) event.waitUntil(put(STATIC, url.href, response.clone()));
-  return response;
+  try {
+    const response = await fetch(event.request);
+    if (response.ok) event.waitUntil(put(STATIC, url.href, response.clone()));
+    return response;
+  } catch (error) {
+    const saved = await match(SAVED, url.href);
+    if (saved) return saved;
+    throw error;
+  }
 }
 
 /* Images */
@@ -204,16 +262,20 @@ function imageKey(url) {
 /** The same width or, failing that, the largest one. */
 async function findImage(url) {
   const key = imageKey(url);
-  const exact = await match(IMAGES, key);
+  const exact = (await match(IMAGES, key)) ?? (await match(SAVED, key));
   if (exact) return exact;
-  const cache = await caches.open(IMAGES);
   const prefix = new URL(key.replace(/&w=\d+$/, "&w="), self.location.origin)
     .href;
   const width = (entry) => Number(new URL(entry.url).searchParams.get("w"));
-  const [largest] = (await cache.keys())
-    .filter((entry) => entry.url.startsWith(prefix))
-    .sort((a, b) => width(b) - width(a));
-  return largest && cache.match(largest, { ignoreVary: true });
+  let best;
+  for (const name of [IMAGES, SAVED])
+    for (const entry of await (await caches.open(name)).keys())
+      if (
+        entry.url.startsWith(prefix) &&
+        (!best || width(entry) > width(best.entry))
+      )
+        best = { name, entry };
+  return best && match(best.name, best.entry);
 }
 
 async function openImage(event, url) {

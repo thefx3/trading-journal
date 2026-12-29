@@ -1,5 +1,9 @@
 /** Copies kept by `public/sw.js`, which reads the same cache names. */
-const PRIVATE_CACHES = ["risknote-pages-", "risknote-images-"];
+const PRIVATE_CACHES = [
+  "risknote-pages-",
+  "risknote-images-",
+  "risknote-saved-",
+];
 
 /** Deletes the trades and charts saved on this device. */
 export async function clearOfflineCopies() {

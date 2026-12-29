@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { useOnline } from "@/hooks/use-online";
+import { startServiceWorker } from "@/lib/offline/service-worker";
 
 /** Kept from the first visit, even when they were never opened. */
 const MAIN_PAGES = ["/journal", "/profile", "/playbook"];
@@ -15,16 +16,11 @@ export function OfflineSupport() {
   const online = useOnline();
 
   useEffect(() => {
-    // In development, saved files would hide the changes being made.
-    if (process.env.NODE_ENV !== "production") return;
-    if (!online || !("serviceWorker" in navigator)) return;
+    if (!online) return;
     const timer = setTimeout(async () => {
       try {
-        await navigator.serviceWorker.register("/sw.js", {
-          updateViaCache: "none",
-        });
-        const { active } = await navigator.serviceWorker.ready;
-        active?.postMessage({
+        const worker = await startServiceWorker();
+        worker?.postMessage({
           type: "save-pages",
           paths: [...new Set([pathname, ...MAIN_PAGES])],
         });
