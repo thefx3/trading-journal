@@ -8,6 +8,7 @@ Updated 2026-12-30.
 
 ## Done
 
+- **Edit form (2026-12-30):** a saved chart can be removed while editing a trade. It is deleted only once the trade is saved. New charts take the position after the last one: the count could clash with a chart after a deletion. Save action checked with an in-memory Supabase, not yet in a browser.
 - **Calendar (2026-12-30):** same layout for every month, P&L switch, results that follow the mode. Measured on 10 months, 3 modes and 6 screen sizes: one layout per size.
 - **Security:** Next.js 16.3.0 → 16.5.3 (several critical flaws, one in the image route) and `npm audit fix`: 18 known vulnerabilities → 0. Basic security headers.
 - **Data loss fixed:** "Clean unused files" deleted charts in use beyond 1000 charts; deleting a trade or a chart lost its files when the database refused.

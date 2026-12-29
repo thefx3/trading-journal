@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { existingImageMetaSchema, imageMetaSchema, tradeSchema } from "./trade";
+import {
+  existingImageMetaSchema,
+  imageMetaSchema,
+  removedImageIdsSchema,
+  tradeSchema,
+} from "./trade";
 
 const baseTrade = {
   instrumentId: "550e8400-e29b-41d4-a716-446655440000",
@@ -91,5 +96,18 @@ describe("imageMetaSchema", () => {
   it("preserves a chart zoomed out inside its final frame", () => {
     const result = imageMetaSchema.parse([{ ...image, cropZoom: 0.5 }]);
     expect(result[0]?.cropZoom).toBe(0.5);
+  });
+});
+
+describe("removedImageIdsSchema", () => {
+  it("reads the charts to delete", () => {
+    const id = baseTrade.instrumentId;
+    expect(removedImageIdsSchema.parse("[]")).toEqual([]);
+    expect(removedImageIdsSchema.parse(JSON.stringify([id]))).toEqual([id]);
+  });
+
+  it("refuses anything else", () => {
+    for (const value of ["", "[", "null", '["1"]', "{}"])
+      expect(removedImageIdsSchema.safeParse(value).success).toBe(false);
   });
 });

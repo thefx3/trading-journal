@@ -42,7 +42,7 @@ export function ChartFormCard({
   /** Missing once the chart is framed. */
   onPresetChange?: (preset: CapturePreset) => void;
   onAdjust: () => void;
-  onRemove?: () => void;
+  onRemove: () => void;
 }) {
   return (
     <div
@@ -97,18 +97,16 @@ export function ChartFormCard({
           >
             <SlidersHorizontal aria-hidden className="size-4" />
           </button>
-          {onRemove ? (
-            <button
-              type="button"
-              aria-label={`Remove ${name}`}
-              title="Remove"
-              disabled={disabled}
-              onClick={onRemove}
-              className="icon-button"
-            >
-              <X aria-hidden className="size-4" />
-            </button>
-          ) : null}
+          <button
+            type="button"
+            aria-label={`Remove ${name}`}
+            title="Remove"
+            disabled={disabled}
+            onClick={onRemove}
+            className="icon-button"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
         </span>
       </div>
       <ChartCanvas

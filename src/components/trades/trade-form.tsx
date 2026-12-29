@@ -205,6 +205,8 @@ export function TradeForm({
         trimBottom: 0,
       })),
   );
+  /** Saved charts to delete, only once the trade is saved. */
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [cropTarget, setCropTarget] = useState<{
     kind: "new" | "existing";
     index: number;
@@ -266,7 +268,9 @@ export function TradeForm({
     }
     const available = Math.max(
       0,
-      MAX_CHARTS - (trade?.images.length ?? 0) - charts.length,
+      MAX_CHARTS -
+        ((trade?.images.length ?? 0) - removedIds.length) -
+        charts.length,
     );
     const selected = Array.from(files);
     if (!selected.length) return;
@@ -320,6 +324,14 @@ export function TradeForm({
     revokeChartUrl(charts[index].url);
     revokeChartUrl(charts[index].sourceUrl);
     setCharts(charts.filter((_, itemIndex) => itemIndex !== index));
+  }
+
+  function removeExistingChart(index: number) {
+    const { id, sourceUrl } = existingCrops[index];
+    if (sourceUrl) revokeChartUrl(sourceUrl);
+    setExistingCrops(existingCrops.filter((chart) => chart.id !== id));
+    setRemovedIds([...removedIds, id]);
+    setUploadError(null);
   }
 
   function changeExecutionQuality(next: ExecutionQuality) {
@@ -591,6 +603,11 @@ export function TradeForm({
             ),
           )}
         />
+        <input
+          type="hidden"
+          name="removedImageIds"
+          value={JSON.stringify(removedIds)}
+        />
         <section
           aria-label="Charts"
           className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
@@ -616,6 +633,7 @@ export function TradeForm({
                 updateExistingChart(index, { timeframe })
               }
               onAdjust={() => void openExistingCrop(index)}
+              onRemove={() => removeExistingChart(index)}
             />
           ))}
           {charts.map((chart, index) => (

@@ -112,6 +112,19 @@ export const imageMetaSchema = z
   )
   .max(MAX_CHARTS);
 
+/** Saved charts to delete, as JSON in the form. */
+export const removedImageIdsSchema = z
+  .string()
+  .transform((value, context) => {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      context.addIssue({ code: "custom", message: "Invalid JSON" });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.array(z.uuid()));
+
 /** Trades saved before the limit of five charts can have six. */
 export const existingImageMetaSchema = z
   .array(

@@ -8,6 +8,7 @@ import { currentDateInTimezone } from "@/lib/trading/date";
 import {
   existingImageMetaSchema,
   imageMetaSchema,
+  removedImageIdsSchema,
   tradeSchema,
 } from "@/lib/validation/trade";
 export type TradeActionState =
@@ -43,6 +44,10 @@ export async function saveTrade(
   const isOwn = (path: unknown) => isUploadPath(path, user.id, tradeId);
   if (![...charts, ...replacements.values()].every(isOwn))
     return { error: "Chart upload failed. Please save again." };
+  const removed = removedImageIdsSchema.safeParse(
+    formData.get("removedImageIds") || "[]",
+  );
+  if (!removed.success) return { error: "Removed chart list is invalid." };
 
   const failure = await storeTrade(supabase, {
     userId: user.id,
@@ -51,6 +56,7 @@ export async function saveTrade(
     formData,
     charts: charts as string[],
     replacements: replacements as Map<string, string>,
+    removedIds: removed.data,
   });
   // The replacements were copied over the charts that they replace.
   const unused = [
@@ -59,6 +65,9 @@ export async function saveTrade(
   ];
   if (unused.length) await supabase.storage.from("trade-charts").remove(unused);
   if (failure) return failure;
+  // Last, so that a refused save deletes nothing. The trade is saved by now: a
+  // chart that could not be deleted is still there on its page, to delete again.
+  if (removed.data.length) await deleteCharts(supabase, tradeId, removed.data);
   revalidatePath("/journal");
   revalidatePath("/trades");
   redirect(`/trades/${tradeId}`);
@@ -74,6 +83,7 @@ async function storeTrade(
     formData,
     charts,
     replacements,
+    removedIds,
   }: {
     userId: string;
     tradeId: string;
@@ -83,6 +93,8 @@ async function storeTrade(
     charts: string[];
     /** Paths of the reframed charts, by chart. */
     replacements: Map<string, string>;
+    /** Charts deleted after the save: they no longer count. */
+    removedIds: string[];
   },
 ): Promise<TradeActionState> {
   const parsed = tradeSchema.safeParse(Object.fromEntries(formData));
@@ -99,13 +111,18 @@ async function storeTrade(
       fieldErrors: { tradeDate: ["Choose today or an earlier date."] },
     };
   let existingImageCount = 0;
+  let nextPosition = 0;
   if (!isNew) {
-    const { count, error: imageCountError } = await supabase
+    const { data: saved, error: savedError } = await supabase
       .from("trade_images")
-      .select("id", { count: "exact", head: true })
+      .select("id, position")
       .eq("trade_id", tradeId);
-    if (imageCountError) return { error: imageCountError.message };
-    existingImageCount = count ?? 0;
+    if (savedError) return { error: savedError.message };
+    existingImageCount = saved.filter(
+      ({ id }) => !removedIds.includes(id),
+    ).length;
+    // Not the count: after a deletion, it can be the position of a chart.
+    nextPosition = Math.max(-1, ...saved.map(({ position }) => position)) + 1;
   }
   if (charts.length && existingImageCount + charts.length > MAX_CHARTS)
     return { error: `A trade can contain up to ${MAX_CHARTS} charts.` };
@@ -191,7 +208,7 @@ async function storeTrade(
     instrument_symbol: meta.instrumentSymbol,
     capture_preset: meta.capturePreset,
     is_composed: meta.isComposed,
-    position: i + existingImageCount,
+    position: i + nextPosition,
     crop_x: meta.cropX,
     crop_y: meta.cropY,
     crop_width: meta.cropWidth,
@@ -264,6 +281,24 @@ async function replaceCharts(
     });
     if (error) return error.message;
   }
+}
+
+/** Deletes charts of a trade: the rows first, as in `deleteTrade`. */
+async function deleteCharts(
+  supabase: ServerSupabaseClient,
+  tradeId: string,
+  ids: string[],
+) {
+  const { data, error } = await supabase
+    .from("trade_images")
+    .delete()
+    .eq("trade_id", tradeId)
+    .in("id", ids)
+    .select("storage_path");
+  if (error || !data.length) return;
+  await supabase.storage
+    .from("trade-charts")
+    .remove(data.map((image) => image.storage_path));
 }
 
 export async function deleteTrade(formData: FormData) {
