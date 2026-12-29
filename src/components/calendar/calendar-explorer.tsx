@@ -10,22 +10,34 @@ import { RValue } from "@/components/trades/result";
 import { Button } from "@/components/ui/button";
 import { MonthPicker } from "@/components/ui/date-picker";
 import { Stat } from "@/components/ui/stat";
+import { Switch } from "@/components/ui/switch";
 import { TextPopover } from "@/components/ui/text-popover";
+import { useCalendarResults } from "@/hooks/use-calendar-results";
 import { useModeFilter } from "@/hooks/use-mode-filter";
 import { useUrlQuery } from "@/hooks/use-url-query";
 import { calculateMetrics } from "@/lib/trading/metrics";
-import { DESKTOP_MODE, filterByMode } from "@/lib/trading/mode-filter";
+import { groupBy } from "@/lib/group-by";
+import {
+  countedTrades,
+  DESKTOP_MODE,
+  filterByMode,
+  totalR,
+} from "@/lib/trading/mode-filter";
+import { cn } from "@/lib/utils";
 import type { Trade } from "@/types/database";
 
 export function CalendarExplorer({
   trades,
   todayKey,
+  initialResultsOnly,
 }: {
   trades: Trade[];
   todayKey: string;
+  initialResultsOnly: boolean;
 }) {
   const { params, update } = useUrlQuery();
   const [mode] = useModeFilter(DESKTOP_MODE);
+  const [resultsOnly, setResultsOnly] = useCalendarResults(initialResultsOnly);
   const [pickerOpen, setPickerOpen] = useState(false);
   const currentMonth = todayKey.slice(0, 7);
   const requested = params.get("month") ?? "";
@@ -45,6 +57,8 @@ export function CalendarExplorer({
   return (
     <Page
       title={format(firstDay, "MMMM yyyy")}
+      // As wide as the longest month: the arrows beside it never move.
+      titleClassName="lg:min-w-[228px]"
       meta={
         // On a phone, always a line of its own: the arrows stay in place
         // whatever the length of the month.
@@ -81,16 +95,24 @@ export function CalendarExplorer({
           >
             <MonthPicker value={month} onSelect={open} />
           </TextPopover>
-          {month === currentMonth ? null : (
-            <Button
-              type="button"
-              variant="quiet"
-              onClick={() => open(currentMonth)}
-              className="ml-2 h-9"
-            >
-              Today
-            </Button>
-          )}
+          <Switch
+            label="P&L"
+            checked={resultsOnly}
+            onChange={setResultsOnly}
+            className="ml-2 lg:ml-3"
+          />
+          {/* Keeps its place when hidden. */}
+          <Button
+            type="button"
+            variant="quiet"
+            onClick={() => open(currentMonth)}
+            className={cn(
+              "ml-2 h-9 lg:ml-4",
+              month === currentMonth && "invisible",
+            )}
+          >
+            Today
+          </Button>
           <span className="ml-auto lg:hidden">
             <ModeFilterSelect fallback={DESKTOP_MODE} />
           </span>
@@ -98,13 +120,16 @@ export function CalendarExplorer({
       }
       actions={
         <MonthSummary
-          trades={trades.filter((trade) => trade.trade_date.startsWith(month))}
+          trades={countedTrades(trades, mode).filter((trade) =>
+            trade.trade_date.startsWith(month),
+          )}
         />
       }
     >
       <TradeCalendar
         trades={filterByMode(trades, mode)}
-        summaryTrades={trades}
+        mode={mode}
+        resultsOnly={resultsOnly}
         month={firstDay}
         todayKey={todayKey}
       />
@@ -112,22 +137,15 @@ export function CalendarExplorer({
   );
 }
 
-/** Monthly statistics count live trades only, whatever the mode filter. */
+/** Fixed columns: only the figures change from one month to the next. */
 function MonthSummary({ trades }: { trades: Trade[] }) {
-  const live = filterByMode(trades, "live");
-  const metrics = calculateMetrics(live);
-  const daily = new Map<string, number>();
-  for (const { trade_date, realized_r } of live)
-    daily.set(
-      trade_date,
-      (daily.get(trade_date) ?? 0) + Number(realized_r ?? 0),
-    );
-  const greenDays = [...daily.values()].filter((value) => value > 0).length;
-  if (!metrics.total) return <p className="text-muted">No live trade</p>;
+  const metrics = calculateMetrics(trades);
+  const days = [...groupBy(trades, (trade) => trade.trade_date).values()];
+  const greenDays = days.filter((day) => totalR(day)! > 0).length;
   return (
     <dl
-      aria-label="Live trades of the month"
-      className="flex justify-between gap-x-2 max-lg:mb-1.5 max-lg:mt-3 max-lg:w-[calc(100vw-40px)] lg:gap-x-9"
+      aria-label="Result of the month"
+      className="grid grid-cols-[minmax(0,62fr)_minmax(0,43fr)_minmax(0,78fr)_minmax(0,54fr)_minmax(0,73fr)] gap-x-1.5 max-lg:mb-1.5 max-lg:mt-3 max-lg:w-[calc(100vw-40px)] max-lg:[&_dd]:text-[clamp(16px,4.8vw,19px)] lg:grid-cols-[84px_44px_104px_58px_72px] lg:gap-x-6"
     >
       <Stat label="total">
         <RValue value={metrics.totalR} />
@@ -143,7 +161,7 @@ function MonthSummary({ trades }: { trades: Trade[] }) {
       </Stat>
       <Stat label="win rate">{metrics.winRate.toFixed(0)}%</Stat>
       <Stat label="green days">
-        <Slashed values={[greenDays, daily.size]} />
+        <Slashed values={[greenDays, days.length]} />
       </Stat>
     </dl>
   );

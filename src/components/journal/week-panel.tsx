@@ -10,7 +10,11 @@ import { TextPopover } from "@/components/ui/text-popover";
 import { weekStart } from "@/lib/trading/date";
 import { countLabel } from "@/lib/trading/format";
 import { calculateWeeklyOverview } from "@/lib/trading/metrics";
-import type { ModeFilter } from "@/lib/trading/mode-filter";
+import {
+  countedTrades,
+  totalR,
+  type ModeFilter,
+} from "@/lib/trading/mode-filter";
 import { cn } from "@/lib/utils";
 import type { Trade } from "@/types/database";
 
@@ -176,11 +180,7 @@ function DayButton({
   selected: boolean;
   onSelect: () => void;
 }) {
-  // Modes are never added together: with every mode shown, count live trades.
-  const counted =
-    mode === "all"
-      ? trades.filter((trade) => trade.journal_mode === "live")
-      : trades;
+  const realizedR = totalR(countedTrades(trades, mode));
   const symbols = [...new Set(trades.map((trade) => trade.instrument.symbol))];
   return (
     <button
@@ -207,14 +207,7 @@ function DayButton({
           </span>
         ) : null}
       </span>
-      {counted.length ? (
-        <RValue
-          value={counted.reduce(
-            (sum, trade) => sum + Number(trade.realized_r ?? 0),
-            0,
-          )}
-        />
-      ) : null}
+      {realizedR === undefined ? null : <RValue value={realizedR} />}
     </button>
   );
 }

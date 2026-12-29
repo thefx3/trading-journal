@@ -2,6 +2,12 @@
 
 Newest first. Add an entry only when the reason is not obvious from the code.
 
+## 2026-12-30 — Calendar results follow the mode
+
+- Asked by the user: days, weeks and month use the same trades (`countedTrades`). Live and All count live trades, Study and Practice their own. This replaces the sum of every mode in a day, and the week and month totals that were always live. With All, a day without a live trade has no R, only its number of trades by mode.
+- The weekly result of the desktop journal still counts live trades only.
+- The P&L switch is kept in a cookie rather than in the browser storage, so that the server draws the right view and nothing moves on opening.
+
 ## 2026-12-29 — Optimization pass
 
 - Approved by the user: images go straight to Storage, sessions are checked by signature for reads, and signed URLs last 24 hours.

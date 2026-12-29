@@ -15,10 +15,12 @@ export const BACK_LINK =
  */
 export function PageHeader({
   title,
+  titleClassName,
   meta,
   actions,
 }: {
   title: string;
+  titleClassName?: string;
   meta?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -26,7 +28,12 @@ export function PageHeader({
   return (
     <header className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-5">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5">
-        <h1 className="py-[7px] text-2xl font-semibold leading-[30px] tracking-[-0.03em] lg:py-[5px] lg:text-[28px] lg:leading-[34px]">
+        <h1
+          className={cn(
+            "py-[7px] text-2xl font-semibold leading-[30px] tracking-[-0.03em] lg:py-[5px] lg:text-[28px] lg:leading-[34px]",
+            titleClassName,
+          )}
+        >
           {title}
         </h1>
         {meta ? <div className="-mb-1.5 text-muted">{meta}</div> : null}
@@ -43,6 +50,7 @@ export function PageHeader({
 /** Margins and title shared by every page except the journal. */
 export function Page({
   title,
+  titleClassName,
   meta,
   back,
   actions,
@@ -51,6 +59,7 @@ export function Page({
   children,
 }: {
   title: string;
+  titleClassName?: string;
   meta?: ReactNode;
   back?: { href: string; label: string };
   actions?: ReactNode;
@@ -71,7 +80,12 @@ export function Page({
             {back.label}
           </Link>
         ) : null}
-        <PageHeader title={title} meta={meta} actions={actions} />
+        <PageHeader
+          title={title}
+          titleClassName={titleClassName}
+          meta={meta}
+          actions={actions}
+        />
         <div className="mt-3 lg:mt-5">{children}</div>
       </div>
     </div>

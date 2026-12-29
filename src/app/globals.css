@@ -114,6 +114,13 @@
 html {
   overflow-x: hidden;
 }
+/* The page still scrolls. */
+html:has([data-hide-scrollbar]) {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 html,
 body {
   background: var(--background);
@@ -189,7 +196,8 @@ label:has(input[type="file"]) {
     &.outcome-band {
       background: var(--positive-band);
     }
-    & .outcome-badge {
+    & .outcome-badge,
+    &.outcome-badge {
       background: var(--positive-badge);
     }
   }
@@ -198,7 +206,8 @@ label:has(input[type="file"]) {
     &.outcome-band {
       background: var(--negative-band);
     }
-    & .outcome-badge {
+    & .outcome-badge,
+    &.outcome-badge {
       background: var(--negative-badge);
     }
   }

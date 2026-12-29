@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-29.
+Updated 2026-12-30.
 
 **Goal:** make Risknote faster, safer and more robust without changing how it looks or behaves.
 
@@ -8,6 +8,7 @@ Updated 2026-12-29.
 
 ## Done
 
+- **Calendar (2026-12-30):** same layout for every month, P&L switch, results that follow the mode. Measured on 10 months, 3 modes and 6 screen sizes: one layout per size.
 - **Security:** Next.js 16.3.0 → 16.5.3 (several critical flaws, one in the image route) and `npm audit fix`: 18 known vulnerabilities → 0. Basic security headers.
 - **Data loss fixed:** "Clean unused files" deleted charts in use beyond 1000 charts; deleting a trade or a chart lost its files when the database refused.
 - **Reads:** complete beyond 1000 rows (they were cut without an error), only the columns in use, signed URLs reused.
@@ -31,7 +32,7 @@ Updated 2026-12-29.
 
 ## Checks
 
-- `npm run check`: types, lint, 89 tests, build.
+- `npm run check`: types, lint, 91 tests, build.
 - Screens compared with `main` in light and dark, 1440 and 390 px: same layout; only the sharpness of some charts differs.
 - In Chrome: create, frame, reframe and delete, playbook save, journal scroll, lightbox, storage cleanup, outage with and without offline copies, signed-out redirects.
 - **Not tested:** real Supabase data, Safari and a real iPhone.
