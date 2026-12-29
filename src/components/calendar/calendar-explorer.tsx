@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { addMonths, format, isSameYear, isValid, parseISO } from "date-fns";
+import { addMonths, format, isValid, parseISO } from "date-fns";
 import { Fragment, useState } from "react";
 import { TradeCalendar } from "@/components/calendar/trade-calendar";
 import { ModeFilterSelect } from "@/components/layout/mode-filter-select";
@@ -44,12 +44,11 @@ export function CalendarExplorer({
 
   return (
     <Page
-      title={format(
-        firstDay,
-        isSameYear(firstDay, parseISO(todayKey)) ? "MMMM" : "MMMM yyyy",
-      )}
+      title={format(firstDay, "MMMM yyyy")}
       meta={
-        <span className="flex items-baseline">
+        // On a phone, always a line of its own: the arrows stay in place
+        // whatever the length of the month.
+        <span className="flex items-baseline max-lg:-ml-2 max-lg:w-[calc(100vw-32px)]">
           <button
             type="button"
             aria-label="Previous month"
@@ -92,7 +91,7 @@ export function CalendarExplorer({
               Today
             </Button>
           )}
-          <span className="ml-3 lg:hidden">
+          <span className="ml-auto lg:hidden">
             <ModeFilterSelect fallback={DESKTOP_MODE} />
           </span>
         </span>

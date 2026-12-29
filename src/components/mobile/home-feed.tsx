@@ -1,6 +1,6 @@
 "use client";
 
-import { format, isSameYear, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { useEffect, useEffectEvent, useState } from "react";
 import { ModeFilterSelect } from "@/components/layout/mode-filter-select";
 import { PageHeader } from "@/components/layout/page";
@@ -164,15 +164,11 @@ function ModeFeed({
     return () => clearTimeout(timer);
   }, [activeIndex]);
 
-  const month = parseISO(activeDate);
   return (
     <div className="flex h-[calc(100dvh-var(--mobile-nav)-env(safe-area-inset-bottom)-env(safe-area-inset-top))] flex-col">
       <div className="shrink-0 border-b border-border px-5 pb-3.5 pt-4">
         <PageHeader
-          title={format(
-            month,
-            isSameYear(month, parseISO(todayKey)) ? "MMMM" : "MMM yyyy",
-          )}
+          title={format(parseISO(activeDate), "MMM yyyy")}
           meta={<ModeFilterSelect fallback={MOBILE_MODE} />}
           actions={
             <RValue
