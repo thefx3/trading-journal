@@ -101,11 +101,9 @@ describe("filterTrades", () => {
 describe("result filters", () => {
   it("filters recorded trades by realized outcome", () => {
     const trade = {
-      trade_status: "taken",
       realized_r: 2,
       result: "win",
       journal_mode: "live",
-      study_entries: [],
     } as unknown as Trade;
     expect(matchesResultFilter(trade, "win")).toBe(true);
   });

@@ -1,5 +1,8 @@
+import { isAuthUnavailable } from "@/lib/supabase/auth-error";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+
+const PROTECTED = ["/journal", "/trades", "/playbook", "/profile", "/settings"];
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -20,22 +23,26 @@ export async function proxy(request: NextRequest) {
   });
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
-  const isAuth = request.nextUrl.pathname.startsWith("/login");
-  const isProtected =
-    request.nextUrl.pathname.startsWith("/journal") ||
-    request.nextUrl.pathname.startsWith("/trades") ||
-    request.nextUrl.pathname.startsWith("/playbook") ||
-    request.nextUrl.pathname.startsWith("/profile") ||
-    request.nextUrl.pathname.startsWith("/settings");
-  if (!user && isProtected)
-    return NextResponse.redirect(new URL("/login", request.url));
-  if (user && isAuth)
-    return NextResponse.redirect(new URL("/journal", request.url));
+  // Supabase is down: the session may be valid. Signing in would not help, and
+  // the sign-in page deletes the offline copies. The layout shows the error.
+  if (isAuthUnavailable(error)) return response;
+
+  /** Keeps the session that was just refreshed or removed. */
+  const redirect = (path: string) => {
+    const target = NextResponse.redirect(new URL(path, request.url));
+    response.cookies.getAll().forEach((cookie) => target.cookies.set(cookie));
+    return target;
+  };
+  const { pathname } = request.nextUrl;
+  if (!user && PROTECTED.some((path) => pathname.startsWith(path)))
+    return redirect("/login");
+  if (user && pathname.startsWith("/login")) return redirect("/journal");
   return response;
 }
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

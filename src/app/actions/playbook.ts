@@ -142,6 +142,7 @@ export async function savePlaybookChapter(
   }
 
   const uploaded: string[] = [];
+  let stalePaths: string[] = [];
   try {
     let coverPath =
       formData.get("removeCover") === "true" ? null : existingCover;
@@ -218,11 +219,9 @@ export async function savePlaybookChapter(
         slide.storage_path ? [slide.storage_path] : [],
       ),
     ]);
-    const stalePaths = [existingCover, ...existingSlides.values()].filter(
+    stalePaths = [existingCover, ...existingSlides.values()].filter(
       (path): path is string => Boolean(path) && !retainedPaths.has(path!),
     );
-    if (stalePaths.length)
-      await supabase.storage.from("playbook-media").remove(stalePaths);
   } catch (error) {
     if (uploaded.length)
       await supabase.storage.from("playbook-media").remove(uploaded);
@@ -233,6 +232,9 @@ export async function savePlaybookChapter(
         : message,
     };
   }
+  // Out of the `try`: the chapter is saved, its new files must stay.
+  if (stalePaths.length)
+    await supabase.storage.from("playbook-media").remove(stalePaths);
 
   revalidatePath("/playbook");
   revalidatePath(`/playbook/${chapterId}`);

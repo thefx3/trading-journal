@@ -10,10 +10,10 @@
 | `trade_images`                                | Chart metadata; the file is in Storage                        |
 | `image_contexts`                              | User-defined chart labels, archived rather than deleted       |
 | `playbook_chapters` / `_sections` / `_slides` | Playbook content                                              |
-| `study_entries`, `setups`                     | Legacy, no longer written by the app                          |
+| `study_entries`, `setups`                     | Legacy, no longer read or written by the app                  |
 
 - **RLS** is enabled on every table; users reach only their own rows, and `instruments` is read-only.
-- **Storage**: private buckets `trade-charts` (`{user_id}/{trade_id}/{uuid}.{ext}`) and `playbook-media`, read through one-hour signed URLs.
+- **Storage**: private buckets `trade-charts` (`{user_id}/{trade_id}/{uuid}.{ext}`) and `playbook-media`, read through one-hour signed URLs, each reused for 15 minutes at most.
 - **RPCs**: `save_trade_bundle` and `save_playbook_bundle` write atomically and check ownership; `get_trade_chart_storage_usage` returns bytes used.
 
 ## Legacy columns: keep

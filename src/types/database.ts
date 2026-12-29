@@ -2,7 +2,6 @@ export type Direction = "long" | "short";
 export type TradeResult = "win" | "loss" | "be" | "open";
 export type SetupValidity = "valid" | "invalid";
 export type ExecutionQuality = "good" | "bad";
-export type TradeStatus = "taken" | "missed";
 export type ExecutionError =
   | "hesitation"
   | "chase"
@@ -12,7 +11,6 @@ export type ExecutionError =
   | "extra_trade"
   | "other";
 export type JournalMode = "live" | "study" | "practice";
-export type Visibility = "private" | "followers" | "public";
 export type TradingSession =
   | "asia"
   | "london"
@@ -43,70 +41,51 @@ export interface Instrument {
   market_timezone: string;
 }
 
+/** A chart as it is displayed. */
 export interface TradeImage {
   id: string;
-  trade_id: string;
-  storage_path: string;
   image_type: ImageType;
-  context_id: string | null;
-  context?: ImageContext | null;
+  context?: Pick<ImageContext, "legacy_type"> | null;
   timeframe: string;
   position: number;
-  created_at: string;
+  capture_preset: "standard" | "wide" | null;
+  is_composed: boolean;
+  /** Missing until the chart is loaded. */
+  signed_url?: string | null;
+}
+
+/** What the trade form needs besides. */
+export interface EditableTradeImage extends TradeImage {
+  context_id: string | null;
+  instrument_symbol: string | null;
   crop_x: number;
   crop_y: number;
   crop_width: number;
   crop_height: number;
   crop_zoom: number;
   crop_rotation: number;
-  aspect_ratio: "4:3";
-  instrument_symbol: string | null;
-  capture_preset: "standard" | "wide" | null;
-  is_composed: boolean;
-  signed_url?: string | null;
 }
 
-export interface StudyEntry {
-  id: string;
-  trade_id: string;
-  position: number;
-  entry_at: string;
-  session: TradingSession;
-  session_override: boolean;
-  direction: Direction;
-  planned_rr: number;
-  result: TradeResult;
-  realized_r: number;
-  created_at?: string;
-  updated_at?: string;
-}
-
+/** The columns the app reads; the table has more, see `docs/DATABASE.md`. */
 export interface Trade {
   id: string;
-  user_id: string;
-  instrument_id: string;
   trade_date: string;
-  entry_at: string | null;
   direction: Direction | null;
-  planned_rr: number | null;
   result: TradeResult | null;
   realized_r: number | null;
   setup_validity: SetupValidity | null;
   execution_quality: ExecutionQuality | null;
-  trade_status: TradeStatus | null;
-  theoretical_r: number | null;
   execution_error: ExecutionError | null;
   journal_mode: JournalMode;
-  setup_found: boolean;
   session: TradingSession;
-  session_override: boolean;
   notes: string | null;
-  visibility: Visibility;
   created_at: string;
-  updated_at: string;
-  instrument: Instrument;
+  instrument: Pick<Instrument, "symbol">;
   images: TradeImage[];
-  study_entries: StudyEntry[];
+}
+
+export interface EditableTrade extends Trade {
+  images: EditableTradeImage[];
 }
 
 export type PlaybookSectionKind = "course" | "example";

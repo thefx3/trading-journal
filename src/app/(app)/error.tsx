@@ -5,10 +5,10 @@ import { EmptyState } from "@/components/ui/message";
 
 export default function ErrorPage({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <EmptyState className="min-h-[60vh]">
@@ -16,7 +16,7 @@ export default function ErrorPage({
         Your data could not be loaded.
       </h1>
       <p className="mx-auto mt-2 max-w-md">{error.message}</p>
-      <Button variant="primary" className="mt-5" onClick={reset}>
+      <Button variant="primary" className="mt-5" onClick={retry}>
         Try again
       </Button>
     </EmptyState>

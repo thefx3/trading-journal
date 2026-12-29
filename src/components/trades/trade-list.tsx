@@ -19,6 +19,8 @@ export function TradeList({ trades }: { trades: Trade[] }) {
           <Link
             key={trade.id}
             href={`/trades/${trade.id}`}
+            // It would bring no data, at the cost of a request per row.
+            prefetch={false}
             className="grid min-h-[88px] grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-4 border-b border-border py-2 hover:bg-panel @2xl:grid-cols-[110px_64px_minmax(0,1fr)_minmax(0,1fr)_72px] @2xl:gap-6"
           >
             <time

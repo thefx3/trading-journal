@@ -8,7 +8,13 @@ import {
   ArrowUp,
   Trash2,
 } from "lucide-react";
-import { startTransition, useActionState, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   savePlaybookChapter,
   type PlaybookActionState,
@@ -16,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { EmptyState, FormMessage } from "@/components/ui/message";
+import { uploadTooLarge } from "@/lib/images/upload-limit";
 import type { PlaybookChapter, PlaybookSectionKind } from "@/types/database";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -72,6 +79,25 @@ export function ChapterEditor({
     file?: File;
     removed: boolean;
   }>({ url: chapter?.cover_url ?? null, removed: false });
+  const [uploadError, setUploadError] = useState<string>();
+
+  // Each preview keeps its whole file in memory until it is released.
+  const previews = useRef(new Set<string>());
+  function createPreview(file: File) {
+    const url = URL.createObjectURL(file);
+    previews.current.add(url);
+    return url;
+  }
+  function releasePreview(url: string) {
+    if (previews.current.delete(url)) URL.revokeObjectURL(url);
+  }
+  useEffect(() => {
+    const urls = previews.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
 
   function updateSection(
     id: string,
@@ -87,35 +113,36 @@ export function ChapterEditor({
       IMAGE_TYPES.includes(file.type),
     );
     if (!files.length) return;
+    const added = files.map((file) => {
+      const id = crypto.randomUUID();
+      return { id, file, fileKey: `slide-${id}`, url: createPreview(file) };
+    });
     updateSection(sectionId, (section) => ({
       ...section,
-      slides: [
-        ...section.slides,
-        ...files.map((file) => {
-          const id = crypto.randomUUID();
-          return {
-            id,
-            file,
-            fileKey: `slide-${id}`,
-            url: URL.createObjectURL(file),
-          };
-        }),
-      ],
+      slides: [...section.slides, ...added],
     }));
   }
 
   function removeSlide(sectionId: string, slideIndex: number) {
-    updateSection(sectionId, (section) => {
-      const slide = section.slides[slideIndex];
-      if (slide?.file) URL.revokeObjectURL(slide.url);
-      return {
-        ...section,
-        slides: section.slides.filter((_, index) => index !== slideIndex),
-      };
-    });
+    const removed = sections.find(({ id }) => id === sectionId)?.slides[
+      slideIndex
+    ];
+    if (removed) releasePreview(removed.url);
+    updateSection(sectionId, (section) => ({
+      ...section,
+      slides: section.slides.filter((_, index) => index !== slideIndex),
+    }));
   }
 
   function submit(form: HTMLFormElement) {
+    const tooLarge = uploadTooLarge([
+      ...(cover.file ? [cover.file] : []),
+      ...sections.flatMap(({ slides }) =>
+        slides.flatMap((slide) => slide.file ?? []),
+      ),
+    ]);
+    setUploadError(tooLarge);
+    if (tooLarge) return;
     const data = new FormData(form);
     data.set(
       "manifest",
@@ -181,7 +208,7 @@ export function ChapterEditor({
               type="button"
               aria-label="Remove cover"
               onClick={() => {
-                if (cover.file) URL.revokeObjectURL(cover.url!);
+                releasePreview(cover.url!);
                 setCover({ url: null, removed: true });
               }}
               className="icon-button absolute right-2 top-2 bg-background!"
@@ -203,7 +230,7 @@ export function ChapterEditor({
                 const file = event.target.files?.[0];
                 if (!file) return;
                 setCover({
-                  url: URL.createObjectURL(file),
+                  url: createPreview(file),
                   file,
                   removed: false,
                 });
@@ -267,11 +294,12 @@ export function ChapterEditor({
                 <button
                   type="button"
                   aria-label="Delete example"
-                  onClick={() =>
+                  onClick={() => {
+                    section.slides.forEach(({ url }) => releasePreview(url));
                     setSections((current) =>
                       current.filter((item) => item.id !== section.id),
-                    )
-                  }
+                    );
+                  }}
                   className="icon-button text-negative"
                 >
                   <Trash2 aria-hidden className="size-4" />
@@ -387,8 +415,8 @@ export function ChapterEditor({
         Add an example
       </Button>
 
-      {state?.error ? (
-        <FormMessage tone="error">{state.error}</FormMessage>
+      {uploadError || state?.error ? (
+        <FormMessage tone="error">{uploadError ?? state?.error}</FormMessage>
       ) : null}
       <div className="sticky bottom-0 z-20 -mx-5 flex justify-end border-t border-border bg-background px-5 py-3 max-lg:bottom-[calc(var(--mobile-nav)+env(safe-area-inset-bottom))] lg:-mx-10 lg:px-10">
         <Button type="submit" variant="primary" disabled={pending}>

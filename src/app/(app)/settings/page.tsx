@@ -10,6 +10,7 @@ import { StorageUsage } from "@/components/settings/storage-usage";
 import { Button } from "@/components/ui/button";
 import { Row } from "@/components/ui/field";
 import {
+  getCurrentUser,
   getImageContexts,
   getJournalPreferences,
 } from "@/lib/supabase/queries";
@@ -20,9 +21,7 @@ const DEFAULT_STORAGE_QUOTA_BYTES = 1_000_000_000;
 export default async function SettingsPage() {
   const supabase = await createClient();
   const [
-    {
-      data: { user },
-    },
+    user,
     { data: profile },
     preferences,
     usageResult,
@@ -30,7 +29,7 @@ export default async function SettingsPage() {
     tradeCountResult,
     imageContexts,
   ] = await Promise.all([
-    supabase.auth.getUser(),
+    getCurrentUser(),
     supabase.from("profiles").select("display_name").maybeSingle(),
     getJournalPreferences(),
     supabase.rpc("get_trade_chart_storage_usage"),

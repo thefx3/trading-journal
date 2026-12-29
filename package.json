@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run --pool=threads --maxWorkers=1 --no-file-parallelism",
+    "test": "node scripts/vitest.mjs run --pool=threads --maxWorkers=1 --no-file-parallelism --no-isolate",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "dependencies": {
@@ -20,7 +20,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.30.0",
-    "next": "16.3.0",
+    "next": "16.5.3",
     "radix-ui": "^1.6.7",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -34,7 +34,7 @@
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.3.0",
+    "eslint-config-next": "16.5.3",
     "prettier": "^3.9.6",
     "tailwindcss": "^4",
     "typescript": "^5",

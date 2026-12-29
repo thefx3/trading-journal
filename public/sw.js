@@ -1,6 +1,7 @@
 /**
  * Offline reading. The network always comes first: a saved copy is shown only
- * when it fails. Nothing is written offline. See docs/ARCHITECTURE.md.
+ * when it fails or the server is in error. Nothing is written offline. See
+ * docs/ARCHITECTURE.md.
  */
 const STATIC = "risknote-static-v1";
 const PAGES = "risknote-pages-v1";
@@ -107,7 +108,9 @@ async function openPage(event, url) {
     );
   const copy = await latestPage(url.pathname);
   try {
-    return await (copy ? Promise.race([network, giveUp()]) : network);
+    if (!copy) return await network;
+    const response = await Promise.race([network, giveUp()]);
+    return response.status < 500 ? response : copy;
   } catch {
     if (url.pathname === "/") return Response.redirect("/journal");
     return copy ?? (await match(STATIC, OFFLINE_PAGE)) ?? Response.error();

@@ -65,7 +65,7 @@ export const tradeSchema = z
       });
   });
 
-export const cropStateSchema = z.object({
+const cropStateSchema = z.object({
   cropX: z.number().min(-200).max(200),
   cropY: z.number().min(-200).max(200),
   cropWidth: z.number().positive().max(100),

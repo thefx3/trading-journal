@@ -269,17 +269,17 @@ export async function deleteTrade(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data } = await supabase
+  const { data, error: imagesError } = await supabase
     .from("trade_images")
     .select("storage_path")
     .eq("trade_id", id);
-  const paths = data?.map((x) => x.storage_path) ?? [];
-  if (paths.length) {
-    const { error } = await supabase.storage.from("trade-charts").remove(paths);
-    if (error) throw new Error(`Storage cleanup failed: ${error.message}`);
-  }
+  if (imagesError) throw new Error(imagesError.message);
+  const paths = data.map((image) => image.storage_path);
+  // The rows first: a file left behind is harmless and Settings removes it, a
+  // trade without its files is lost.
   const { error } = await supabase.from("trades").delete().eq("id", id);
   if (error) throw new Error(error.message);
+  if (paths.length) await supabase.storage.from("trade-charts").remove(paths);
   revalidatePath("/journal");
   revalidatePath("/trades");
   redirect("/trades");
@@ -288,16 +288,22 @@ export async function deleteTradeImage(formData: FormData) {
   const imageId = String(formData.get("imageId"));
   const tradeId = String(formData.get("tradeId"));
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
   const { data, error } = await supabase
     .from("trade_images")
     .select("storage_path")
     .eq("id", imageId)
     .single();
   if (error) throw error;
-  const { error: storageError } = await supabase.storage
-    .from("trade-charts")
-    .remove([data.storage_path]);
-  if (storageError) throw storageError;
-  await supabase.from("trade_images").delete().eq("id", imageId);
+  // The row first, as in `deleteTrade`.
+  const { error: deleteError } = await supabase
+    .from("trade_images")
+    .delete()
+    .eq("id", imageId);
+  if (deleteError) throw deleteError;
+  await supabase.storage.from("trade-charts").remove([data.storage_path]);
   revalidatePath(`/trades/${tradeId}`);
 }

@@ -139,6 +139,8 @@ function ProfileDay({
   return (
     <Link
       href={mobileModeHref(`/journal/${date}`, mode)}
+      // As in the calendar: no data to load ahead.
+      prefetch={false}
       aria-label={`${fullDate}, ${symbol}, ${formatR(dayR)}, ${countLabel(trades.length, "trade")}`}
       data-outcome={outcomeOf(Number(dayR.toFixed(1)))}
       className={`${frame} focus-visible:-outline-offset-2`}

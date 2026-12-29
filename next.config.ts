@@ -28,6 +28,22 @@ const supabaseImagePatterns = getSupabaseImagePatterns();
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  poweredByHeader: false,
+  experimental: {
+    // Images travel in the forms. The default is 1 MB, and Vercel refuses more
+    // than 4.5 MB. See `lib/images/upload-limit.ts`.
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
+  ],
   images: {
     remotePatterns: supabaseImagePatterns ?? [],
   },

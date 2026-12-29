@@ -6,7 +6,7 @@ import {
 } from "@/components/journal/mode-comparison";
 import { Page } from "@/components/layout/page";
 import { MobileDayFeed } from "@/components/mobile/day-feed";
-import { getTradesInDateRange } from "@/lib/supabase/queries";
+import { getTradesOfDay } from "@/lib/supabase/queries";
 import type { JournalMode } from "@/types/database";
 
 function comparisonMode(
@@ -32,7 +32,7 @@ export default async function DayPage({
     requestedRight === left
       ? COMPARISON_MODES.find((mode) => mode !== left)!
       : requestedRight;
-  const trades = await getTradesInDateRange(date, date);
+  const trades = await getTradesOfDay(date);
   return (
     <>
       <div className="lg:hidden">

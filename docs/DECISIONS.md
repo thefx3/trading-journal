@@ -2,6 +2,12 @@
 
 Newest first. Add an entry only when the reason is not obvious from the code.
 
+## 2026-12-29 — Optimization pass
+
+- Signed URLs still last one hour. Reusing them for 15 minutes leaves an open page 45 minutes of valid URLs at least, instead of 60. Longer-lived URLs would keep images cached between visits, but it is a security choice left to the user.
+- Links to a day or a trade are not prefetched: these pages have no `loading.tsx`, so a prefetch brought no data and cost one authentication call per link. The main tabs still are.
+- `trade-form.tsx` was not split, for the reason given on 2026-12-28.
+
 ## 2026-12-29 — PWA rather than a native app, offline reading
 
 The app has one user and changes often, so it stays a PWA. Capacitor would come first if a store or a native feature became necessary.

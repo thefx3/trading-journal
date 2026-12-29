@@ -28,8 +28,8 @@ import { countLabel } from "@/lib/trading/format";
 import { calculateMetrics } from "@/lib/trading/metrics";
 import {
   DESKTOP_MODE,
+  filterByMode,
   noTradeLabel,
-  type ModeFilter,
 } from "@/lib/trading/mode-filter";
 import { cn } from "@/lib/utils";
 import type { Trade } from "@/types/database";
@@ -37,6 +37,7 @@ import type { Trade } from "@/types/database";
 /** Days whose charts load ahead of the one being read. */
 const DAYS_BEFORE = 3;
 const DAYS_AFTER = 1;
+const NO_TRADE: Trade[] = [];
 
 /**
  * Desktop journal: every traded day in one feed, oldest first, like the week on
@@ -61,6 +62,11 @@ export function JournalView({
 
   const visible = filterTrades(trades, { ...filters, mode }).toReversed();
   const tradesByDate = groupBy(visible, (trade) => trade.trade_date);
+  // Daily statistics count live trades only, whatever the filters.
+  const liveByDate = groupBy(
+    mode === "all" || mode === "live" ? filterByMode(trades, "live") : [],
+    (trade) => trade.trade_date,
+  );
   const days = [...tradesByDate.keys()];
   const latestDay = days.at(-1);
   const nearestDay = (date: string) =>
@@ -184,8 +190,7 @@ export function JournalView({
               key={date}
               date={date}
               trades={tradesByDate.get(date)!}
-              allTrades={trades}
-              mode={mode}
+              liveTrades={liveByDate.get(date) ?? NO_TRADE}
               todayKey={todayKey}
               loaded={loaded}
               onRetry={failed ? load : undefined}
@@ -209,30 +214,22 @@ export function JournalView({
 function JournalDay({
   date,
   trades,
-  allTrades,
-  mode,
+  liveTrades,
   todayKey,
   loaded,
   onRetry,
 }: {
   date: string;
   trades: Trade[];
-  allTrades: Trade[];
-  mode: ModeFilter;
+  /** Every live trade of the day, for its statistics. */
+  liveTrades: Trade[];
   todayKey: string;
   loaded: Map<string, Trade>;
   /** Set when the last loading failed. */
   onRetry?: (ids: string[]) => void;
 }) {
   const day = parseISO(date);
-  // Daily statistics count live trades only, whatever the filters.
-  const live = calculateMetrics(
-    mode === "all" || mode === "live"
-      ? allTrades.filter(
-          (trade) => trade.trade_date === date && trade.journal_mode === "live",
-        )
-      : [],
-  );
+  const live = calculateMetrics(liveTrades);
   return (
     <section className="scroll-mt-(--desktop-header) pb-10 pt-5 last:min-h-[calc(100dvh-var(--desktop-header))]">
       <p className="mb-2 flex justify-between gap-4 text-muted">

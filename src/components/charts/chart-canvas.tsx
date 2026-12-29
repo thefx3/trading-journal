@@ -22,6 +22,11 @@ const MEASURE_WIDTH = 800;
 const measured = new Map<string, Fit>();
 const cacheKey = (url: string) => url.split("?")[0]!;
 
+/** To call when the file at this address is about to be replaced. */
+export function forgetChart(url: string) {
+  measured.delete(cacheKey(url));
+}
+
 /** Finds the chart in its image: no title band, no white space around. */
 function measure(element: HTMLImageElement, chart: ChartSource): Fit {
   const { naturalWidth, naturalHeight } = element;

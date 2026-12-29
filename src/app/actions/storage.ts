@@ -1,10 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { createClient } from "@/lib/supabase/server";
 
 export type StorageCleanupState =
   { status: "idle" | "success" | "error"; message?: string } | undefined;
+
+/** Folders listed at the same time. */
+const PARALLEL = 10;
+const REMOVE_BATCH = 100;
 
 async function listAll(
   storage: Awaited<ReturnType<typeof createClient>>["storage"],
@@ -42,32 +47,37 @@ export async function cleanupOrphanedCharts(
     };
 
   try {
-    const { data: rows, error: rowsError } = await supabase
-      .from("trade_images")
-      .select("storage_path");
-    if (rowsError) throw rowsError;
-    const referenced = new Set(
-      (rows ?? []).map(({ storage_path }) => storage_path),
-    );
-    const tradeFolders = await listAll(supabase.storage, user.id);
+    const folders = (await listAll(supabase.storage, user.id))
+      .filter((entry) => !entry.id)
+      .map((folder) => `${user.id}/${folder.name}`);
     const storedPaths: string[] = [];
-
-    for (const folder of tradeFolders) {
-      if (folder.id) continue;
-      const folderPath = `${user.id}/${folder.name}`;
-      const files = await listAll(supabase.storage, folderPath);
-      storedPaths.push(
-        ...files
-          .filter((file) => file.id)
-          .map((file) => `${folderPath}/${file.name}`),
+    for (let i = 0; i < folders.length; i += PARALLEL) {
+      const listed = await Promise.all(
+        folders.slice(i, i + PARALLEL).map(async (folder) => {
+          const files = await listAll(supabase.storage, folder);
+          return files
+            .filter((file) => file.id)
+            .map((file) => `${folder}/${file.name}`);
+        }),
       );
+      storedPaths.push(...listed.flat());
     }
 
+    // Read after the files, and in full: a chart missing from this list is
+    // deleted.
+    const rows = await fetchAll<{ storage_path: string }>((from, to) =>
+      supabase
+        .from("trade_images")
+        .select("storage_path", { count: "exact" })
+        .order("id")
+        .range(from, to),
+    );
+    const referenced = new Set(rows.map(({ storage_path }) => storage_path));
     const orphaned = storedPaths.filter((path) => !referenced.has(path));
-    if (orphaned.length) {
+    for (let i = 0; i < orphaned.length; i += REMOVE_BATCH) {
       const { error } = await supabase.storage
         .from("trade-charts")
-        .remove(orphaned);
+        .remove(orphaned.slice(i, i + REMOVE_BATCH));
       if (error) throw error;
     }
     revalidatePath("/settings");

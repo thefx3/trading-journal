@@ -94,7 +94,8 @@ function CalendarDay({
   return (
     <Link
       href={`/journal/${date}`}
-      prefetch={trades.length ? undefined : false}
+      // A prefetch would bring no data, at the cost of a request per day.
+      prefetch={false}
       className={cn(
         "flex min-h-[72px] min-w-0 flex-col border-border px-1 py-2 text-sm hover:bg-panel focus-visible:-outline-offset-2 lg:px-3 lg:py-2.5 [&:not(:first-child)]:border-l",
         trades.length && "lg:min-h-[162px]",

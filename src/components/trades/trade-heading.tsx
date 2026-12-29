@@ -43,7 +43,11 @@ export function TradeHeading({
   return (
     <h2>
       {href ? (
-        <Link href={href} className={cn(className, "hover:text-primary")}>
+        <Link
+          href={href}
+          prefetch={false}
+          className={cn(className, "hover:text-primary")}
+        >
           {content}
         </Link>
       ) : (

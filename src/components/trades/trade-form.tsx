@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { saveTrade } from "@/app/actions/trades";
+import { forgetChart } from "@/components/charts/chart-canvas";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Row } from "@/components/ui/field";
@@ -23,6 +24,7 @@ import {
   cropTradeChart,
   recomposeTradeChart,
 } from "@/lib/images/compose-trade-chart";
+import { uploadTooLarge } from "@/lib/images/upload-limit";
 import type {
   Direction,
   ExecutionError,
@@ -31,7 +33,7 @@ import type {
   ImageType,
   Instrument,
   JournalMode,
-  Trade,
+  EditableTrade,
   SetupValidity,
 } from "@/types/database";
 import { type CapturePreset, ChartFormCard } from "./chart-form-card";
@@ -55,7 +57,6 @@ type Chart = {
 type ExistingCrop = CropState & {
   id: string;
   url: string;
-  storagePath: string;
   contextId: string;
   timeframe: string;
   instrumentSymbol: string;
@@ -103,7 +104,7 @@ export function TradeForm({
   instruments: Instrument[];
   imageContexts: ImageContext[];
   timezone: string;
-  trade?: Trade;
+  trade?: EditableTrade;
 }) {
   const [state, action, pending] = useActionState(saveTrade, undefined);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -168,7 +169,6 @@ export function TradeForm({
       .map((image) => ({
         id: image.id,
         url: image.signed_url!,
-        storagePath: image.storage_path,
         contextId:
           image.context_id ??
           imageContexts.find(
@@ -470,6 +470,8 @@ export function TradeForm({
           type: "image/webp",
           lastModified: composed.lastModified,
         });
+        // Saving puts the new file at the same address.
+        forgetChart(target.url);
         revokeChartUrl(target.url);
         setExistingCharts(
           existingCrops.map((item, index) =>
@@ -504,6 +506,10 @@ export function TradeForm({
         action={action}
         noValidate
         onSubmit={(event) => {
+          const tooLarge = uploadTooLarge([
+            ...charts.map((chart) => chart.file),
+            ...existingCrops.flatMap((chart) => chart.replacementFile ?? []),
+          ]);
           if (!navigator.onLine) {
             event.preventDefault();
             setUploadError(
@@ -512,7 +518,10 @@ export function TradeForm({
           } else if (charts.some((chart) => !chart.cropApplied)) {
             event.preventDefault();
             setUploadError("Frame every manual chart before saving the trade.");
-          }
+          } else if (tooLarge) {
+            event.preventDefault();
+            setUploadError(tooLarge);
+          } else setUploadError(null);
         }}
         className="grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_400px]"
       >
@@ -539,11 +548,6 @@ export function TradeForm({
           type="hidden"
           name="executionError"
           value={executionError ?? ""}
-        />
-        <input
-          type="hidden"
-          name="existingImageCount"
-          value={trade?.images.length ?? 0}
         />
         <input
           type="hidden"
@@ -802,7 +806,7 @@ export function TradeForm({
           />
           {state?.error || uploadError ? (
             <FormMessage tone="error" className="mt-4">
-              {state?.error ?? uploadError}
+              {uploadError ?? state?.error}
             </FormMessage>
           ) : null}
           <Button
