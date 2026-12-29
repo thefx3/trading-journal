@@ -4,7 +4,7 @@ Updated 2026-12-28.
 
 **Goal:** make Risknote standalone, lean and easy to develop with Claude Code and Codex.
 
-**Current task:** "Épure" redesign of every screen, on branch `feat/epure-design`. Complete and checked with synthetic data; awaiting the user's review. No migration, Server Action or calculation changed.
+**Current task:** "Épure" redesign of every screen, merged into `main` locally, not pushed. Complete and checked with synthetic data; awaiting the user's review with real data. No migration, Server Action or calculation changed.
 
 ## Done
 
@@ -16,7 +16,7 @@ Updated 2026-12-28.
 ## Checks
 
 - `npm run check` passes: types, lint, 67 tests, build.
-- Browser check in Chrome with a fake Supabase and synthetic data, at 1440, 1280, 1024, 768, 390 and 360 px, light and dark: no horizontal scroll and no console error.
+- Browser check in Chrome with a fake Supabase and synthetic data, at 1440, 1280, 1024, 768, 390 and 360 px, light and dark: no horizontal scroll and no console error. Every page was also opened with `next dev`, which reports errors that a production build hides (such as a resized `fill` image).
 - Used in the browser: modes, scrolling through the journal, week and month navigation, a failed chart loading, charts enlarged without cropping or distortion, date pickers, every kind of filter, full-screen charts, mode comparison, trade create, edit, reframe and delete, chart delete, playbook reading and saving, theme, palette, clock, contexts, empty days, password mismatch, sign out, infinite mobile feed.
 - **Not tested:** real Supabase data and real charts, thumbnails through `/_next/image`, the Vercel deployment, Safari and iPhone, the installed PWA, storage cleanup, a real password change, sign-up, Codex.
 
@@ -31,7 +31,7 @@ Updated 2026-12-28.
 
 **Blockers:** none.
 
-**Next action:** the user reviews the branch with real data on a computer and an iPhone, then decides on commit and merge. Fix what they report.
+**Next action:** the user reviews `main` with real data on a computer and an iPhone, then decides on the push, which may deploy. Fix what they report.
 
 ## Resume prompt
 

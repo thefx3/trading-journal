@@ -112,20 +112,9 @@ export function ChartCanvas({
               : { width: "100cqw", height: "100cqh" }
           }
         >
-          <Image
-            src={url}
-            alt={alt}
-            fill
-            sizes={sizes}
-            priority={priority}
-            onLoad={(event) => {
-              // The same chart can be on screen twice: each one must be shown.
-              const next =
-                measured.get(key) ?? measure(event.currentTarget, image);
-              measured.set(key, next);
-              setCurrent({ key, fit: next });
-            }}
-            className="chart-ink max-w-none"
+          {/* Next.js does not allow a "fill" image to be resized: its frame is. */}
+          <span
+            className="absolute block"
             // Hidden until measured, so that it does not change size on screen.
             style={
               fit
@@ -134,12 +123,26 @@ export function ChartCanvas({
                     height: `${100 / fit.bounds.height}%`,
                     left: `${(-100 * fit.bounds.x) / fit.bounds.width}%`,
                     top: `${(-100 * fit.bounds.y) / fit.bounds.height}%`,
-                    right: "auto",
-                    bottom: "auto",
                   }
-                : { visibility: "hidden", objectFit: "contain" }
+                : { inset: 0, visibility: "hidden" }
             }
-          />
+          >
+            <Image
+              src={url}
+              alt={alt}
+              fill
+              sizes={sizes}
+              priority={priority}
+              onLoad={(event) => {
+                // The same chart can be on screen twice: each one must be shown.
+                const next =
+                  measured.get(key) ?? measure(event.currentTarget, image);
+                measured.set(key, next);
+                setCurrent({ key, fit: next });
+              }}
+              className="chart-ink object-contain"
+            />
+          </span>
         </span>
       ) : null}
     </span>
