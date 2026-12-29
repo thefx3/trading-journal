@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { RValue } from "@/components/trades/result";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TextPopover } from "@/components/ui/text-popover";
-import { countLabel, formatR } from "@/lib/trading/format";
+import { countLabel } from "@/lib/trading/format";
 import { calculateWeeklyOverview } from "@/lib/trading/metrics";
 import type { ModeFilter } from "@/lib/trading/mode-filter";
 import { cn } from "@/lib/utils";
@@ -130,14 +130,6 @@ export function WeekPanel({
             className="text-[19px] tracking-[-0.02em]"
           />
         </p>
-        {weeklyMetrics.daysTraded > 1 ? (
-          <p className="mt-1 text-sm text-muted">
-            {weeklyMetrics.greenDays}/{weeklyMetrics.daysTraded} green days
-            <br />
-            {formatR(weeklyMetrics.averagePerDay, 2)} avg per day, best{" "}
-            {formatR(weeklyMetrics.bestDay, 2)}
-          </p>
-        ) : null}
         <div className="mt-2 text-muted">{children}</div>
       </div>
     </section>
