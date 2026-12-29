@@ -196,7 +196,7 @@ function ModeFeed({
         tabIndex={0}
         role="region"
         aria-label="Trades, one per screen"
-        className="min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none]"
+        className="min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-y-contain"
       >
         {visible.map((summary, index) => {
           const trade = loaded.get(summary.id);

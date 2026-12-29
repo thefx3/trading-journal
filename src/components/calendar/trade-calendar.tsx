@@ -50,7 +50,6 @@ export function TradeCalendar({
   const counted = countedTrades(trades, mode);
   return (
     <div
-      data-hide-scrollbar
       className={cn(
         "-mx-5 grid overflow-hidden border-y border-border lg:mx-0 lg:rounded-card lg:border",
         resultsOnly

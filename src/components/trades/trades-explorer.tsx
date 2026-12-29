@@ -49,7 +49,7 @@ export function TradesExplorer({ trades }: { trades: Trade[] }) {
           filters={filters}
           instruments={instruments}
           onChange={change}
-          className="gap-x-6 *:shrink-0 max-lg:-mx-5 max-lg:w-screen max-lg:overflow-x-auto max-lg:px-5 max-lg:[scrollbar-width:none] lg:flex-wrap"
+          className="gap-x-6 *:shrink-0 max-lg:-mx-5 max-lg:w-screen max-lg:overflow-x-auto max-lg:px-5 lg:flex-wrap"
         >
           <TradeDateFilter filters={filters} onChange={change} />
         </TradeFilterControls>

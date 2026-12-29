@@ -11,6 +11,7 @@ Quiet, minimal interface called "Épure": white or near-black page, thin lines, 
 - One font, Geist. Interface text is in English, with commas rather than dots or bars between items. Write R values with `formatR` or `RValue`.
 - Every screen starts with `PageHeader` (inside `Page`, or directly on the mobile home, day and profile): same size, weight and position everywhere, so the title does not move between pages. What is beside it sits on its baseline. Margins: 20 px and 16 px on mobile, 40 px and 24 px on desktop; content is aligned left with the title. The desktop journal has the week as its title instead.
 - Section titles are 17 px, semibold, `tracking-[-0.01em]`.
+- No scrollbar is drawn anywhere (`globals.css`), asked by the user. Every area must still scroll by wheel, touch and keyboard.
 - Mobile starts at 390 px without horizontal scroll, and respects safe areas.
 
 ## Logo
@@ -21,7 +22,7 @@ An R whose stem is a candle, in `#ededef` and `#8fb0ff` on `#161618`. Source: `s
 
 - Desktop: top bar with the mode dropdown, five tabs, the market clock and "Add a trade". The mode is in the URL (`?mode=`) and the tabs carry it. Default: All on desktop, Live on mobile.
 - Desktop journal: one feed of every traded day, in the same order as the week panel: older above, recent below. It opens at the bottom, on the latest day; scroll up to go back. The panel on the left shows the week of the day being read, Monday to Sunday, and its result; it follows the scroll and jumps to a day, a week or a date. Away from the latest day, a link beside Filters goes back to it: "Today", or "Latest trade" when there is no trade today.
-- Calendar: always six weeks, with fixed boxes for the title, the figures and the days, so that only the data changes from one month to the next. Nothing there may depend on the content for its size. The "P&L" switch replaces the charts by the R of each day on green, red or grey (break-even), and the calendar then fits the screen. No scrollbar is drawn; the page still scrolls.
+- Calendar: always six weeks, with fixed boxes for the title, the figures and the days, so that only the data changes from one month to the next. Nothing there may depend on the content for its size. The "P&L" switch replaces the charts by the R of each day on green, red or grey (break-even), and the calendar then fits the screen.
 - Mobile home: one trade per screen. The month, its result and the week strip follow the scroll. Swiping the strip goes to other weeks, the latest on the right, and the feed opens the latest trade of that week. The Home tab goes back to the latest trade.
 - Mobile profile: always three posts per row, 3:4 like Instagram, with a band for date, symbol and result.
 - Playbook: "Save offline" opens a list of checkboxes: whole playbook, chapter, section. Ticking saves at once, clearing removes.

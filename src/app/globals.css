@@ -114,12 +114,13 @@
 html {
   overflow-x: hidden;
 }
-/* The page still scrolls. */
-html:has([data-hide-scrollbar]) {
+/* No scrollbar anywhere, asked by the user. Everything still scrolls. */
+* {
   scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
+}
+/* Safari before 18.2. */
+*::-webkit-scrollbar {
+  display: none;
 }
 html,
 body {

@@ -35,7 +35,7 @@ export function MobileWeekStrip({
       dir="rtl"
       role="group"
       aria-label="Days of the week, swipe for older weeks"
-      className="-mx-5 flex h-[60px] snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+      className="-mx-5 flex h-[60px] snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
     >
       {weeks.map((monday, index) => (
         <div

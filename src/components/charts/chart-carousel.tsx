@@ -75,7 +75,7 @@ export function ChartCarousel({
       <div
         ref={trackRef}
         onScroll={(event) => syncActive(event.currentTarget)}
-        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
       >
         {images.map((image, index) => {
           const alt = chartAlt(symbol, image.timeframe, date);
