@@ -2,6 +2,14 @@
 
 Newest first. Add an entry only when the reason is not obvious from the code.
 
+## 2026-12-29 — PWA rather than a native app, offline reading
+
+The app has one user and changes often, so it stays a PWA. Capacitor would come first if a store or a native feature became necessary.
+
+The service worker is written by hand: a library would add a build step for about 200 lines. Next.js `experimental.useOffline` is not used: it leaves a navigation waiting for the network, where a saved copy can be shown.
+
+Offline is for reading only. Saving a trade later would need a queue for the charts and a way to settle conflicts.
+
 ## 2026-12-29 — Mobile weeks, five charts
 
 The user asked to swipe the dates of the mobile home. The feed now holds every trade, like the desktop one, instead of loading four weeks at a time: a swipe can then reach any week at once. Weeks without a trade in the current mode are not in the strip, so the feed always has a trade to show.

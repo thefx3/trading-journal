@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { signIn, signUp } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/message";
+import { clearOfflineCopies } from "@/lib/offline/copies";
 
 export function AuthForm() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -16,6 +17,8 @@ export function AuthForm() {
     signUp,
     undefined,
   );
+  // Signed out: the next person on this device must not read them.
+  useEffect(() => void clearOfflineCopies().catch(() => {}), []);
   const state = mode === "login" ? loginState : signupState;
   const pending = loginPending || signupPending;
   return (

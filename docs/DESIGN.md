@@ -13,6 +13,10 @@ Quiet, minimal interface called "Épure": white or near-black page, thin lines, 
 - Section titles are 17 px, semibold, `tracking-[-0.01em]`.
 - Mobile starts at 390 px without horizontal scroll, and respects safe areas.
 
+## Logo
+
+An R whose stem is a candle, in `#ededef` and `#8fb0ff` on `#161618`. Source: `src/app/icon.svg`. The favicon, `apple-icon.png` and `public/icons/` are drawn from it; `maskable-512.png` is smaller, for the round icons of Android.
+
 ## Screens
 
 - Desktop: top bar with the mode dropdown, five tabs, the market clock and "Add a trade". The mode is in the URL (`?mode=`) and the tabs carry it. Default: All on desktop, Live on mobile.

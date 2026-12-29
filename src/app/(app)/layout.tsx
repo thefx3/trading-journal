@@ -3,6 +3,7 @@ import {
   DesktopHeader,
   MobileNavigation,
 } from "@/components/layout/app-navigation";
+import { OfflineSupport } from "@/components/layout/offline-support";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { getCurrentUser, getJournalPreferences } from "@/lib/supabase/queries";
@@ -41,6 +42,7 @@ export default async function AppLayout({
           {children}
         </main>
         <MobileNavigation />
+        <OfflineSupport />
       </ThemeProvider>
     </>
   );

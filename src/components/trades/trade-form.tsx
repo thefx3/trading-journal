@@ -504,7 +504,12 @@ export function TradeForm({
         action={action}
         noValidate
         onSubmit={(event) => {
-          if (charts.some((chart) => !chart.cropApplied)) {
+          if (!navigator.onLine) {
+            event.preventDefault();
+            setUploadError(
+              "You are offline. Keep this page open and save once you are connected.",
+            );
+          } else if (charts.some((chart) => !chart.cropApplied)) {
             event.preventDefault();
             setUploadError("Frame every manual chart before saving the trade.");
           }

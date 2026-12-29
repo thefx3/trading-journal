@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Offline · Risknote</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #161618;
+        --fg: #ededef;
+        --muted: #9c9ca5;
+        --accent: #3b6bdd;
+      }
+      :root.light {
+        color-scheme: light;
+        --bg: #fff;
+        --fg: #18181b;
+        --muted: #6b6b73;
+        --accent: #2b5fd6;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.5 "Segoe UI",
+          ui-sans-serif,
+          system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      main {
+        max-width: 320px;
+        padding: 24px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 24px;
+        line-height: 30px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+      }
+      p {
+        margin: 8px 0 20px;
+        color: var(--muted);
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        height: 44px;
+        padding: 0 20px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 500;
+        text-decoration: none;
+      }
+    </style>
+    <script>
+      try {
+        var theme = localStorage.getItem("risknote-theme") || "dark";
+        if (theme === "system")
+          theme = matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        document.documentElement.classList.add(theme);
+      } catch (_) {}
+      // The event can come without a real connection: ask the server first.
+      addEventListener("online", function () {
+        fetch("/icons/icon-192.png", {
+          method: "HEAD",
+          cache: "no-store",
+        }).then(
+          function () {
+            location.reload();
+          },
+          function () {},
+        );
+      });
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>You are offline</h1>
+      <p>
+        This page is not saved on this device. Pages you have already opened,
+        and your latest trades, still are.
+      </p>
+      <a href="/journal">Open the journal</a>
+    </main>
+  </body>
+</html>
