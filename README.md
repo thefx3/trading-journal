@@ -39,7 +39,7 @@ supabase db seed
 
 Alternatively, run every file in `supabase/migrations` in name order, then `supabase/seed.sql`, in the Supabase SQL editor. Enable email/password authentication in **Authentication → Providers**. Email confirmation may be disabled for faster local testing.
 
-Uploaded charts are private, limited to PNG/JPEG/WebP and 10 MB, and stored as `{user_id}/{trade_id}/{uuid}.{extension}`. Pages receive short-lived signed URLs.
+Uploaded charts are private, limited to PNG/JPEG/WebP and 10 MB, and stored as `{user_id}/{trade_id}/{uuid}.{extension}`. Pages receive signed URLs valid for 24 hours.
 
 ## Commands
 

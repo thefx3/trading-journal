@@ -13,7 +13,7 @@
 | `study_entries`, `setups`                     | Legacy, no longer read or written by the app                  |
 
 - **RLS** is enabled on every table; users reach only their own rows, and `instruments` is read-only.
-- **Storage**: private buckets `trade-charts` (`{user_id}/{trade_id}/{uuid}.{ext}`) and `playbook-media`, read through one-hour signed URLs, each reused for 15 minutes at most.
+- **Storage**: private buckets `trade-charts` (`{user_id}/{trade_id}/{uuid}.{ext}`) and `playbook-media`, read through 24-hour signed URLs, each reused for 12 hours at most. The browser writes to them through signed upload URLs; the buckets enforce the size and the type.
 - **RPCs**: `save_trade_bundle` and `save_playbook_bundle` write atomically and check ownership; `get_trade_chart_storage_usage` returns bytes used.
 
 ## Legacy columns: keep

@@ -2,6 +2,7 @@ import "server-only";
 import { isAuthUnavailable } from "./auth-error";
 import { fetchAll } from "./fetch-all";
 import { createClient } from "./server";
+import { readSession } from "./session";
 import {
   createSignedUrlCache,
   SIGNED_URL_LIFETIME,
@@ -46,11 +47,7 @@ type TradeRow = Omit<Trade, "images"> & {
 };
 
 export const getCurrentUser = cache(async () => {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { user, error } = await readSession(await createClient());
   // Supabase is down: this says nothing about the session.
   if (isAuthUnavailable(error)) throw error;
   return user;

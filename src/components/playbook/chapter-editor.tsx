@@ -22,7 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { EmptyState, FormMessage } from "@/components/ui/message";
-import { uploadTooLarge } from "@/lib/images/upload-limit";
+import { sendImages } from "@/lib/images/send-images";
 import type { PlaybookChapter, PlaybookSectionKind } from "@/types/database";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -70,7 +70,10 @@ export function ChapterEditor({
   const [state, formAction, pending] = useActionState<
     PlaybookActionState,
     FormData
-  >(savePlaybookChapter, undefined);
+  >(async (previous, data) => {
+    const sent = await sendImages("playbook-media", chapter?.id ?? null, data);
+    return "error" in sent ? sent : savePlaybookChapter(previous, sent.form);
+  }, undefined);
   const [sections, setSections] = useState<EditorSection[]>(() =>
     initialSections(chapter),
   );
@@ -79,7 +82,6 @@ export function ChapterEditor({
     file?: File;
     removed: boolean;
   }>({ url: chapter?.cover_url ?? null, removed: false });
-  const [uploadError, setUploadError] = useState<string>();
 
   // Each preview keeps its whole file in memory until it is released.
   const previews = useRef(new Set<string>());
@@ -135,14 +137,6 @@ export function ChapterEditor({
   }
 
   function submit(form: HTMLFormElement) {
-    const tooLarge = uploadTooLarge([
-      ...(cover.file ? [cover.file] : []),
-      ...sections.flatMap(({ slides }) =>
-        slides.flatMap((slide) => slide.file ?? []),
-      ),
-    ]);
-    setUploadError(tooLarge);
-    if (tooLarge) return;
     const data = new FormData(form);
     data.set(
       "manifest",
@@ -415,8 +409,8 @@ export function ChapterEditor({
         Add an example
       </Button>
 
-      {uploadError || state?.error ? (
-        <FormMessage tone="error">{uploadError ?? state?.error}</FormMessage>
+      {state?.error ? (
+        <FormMessage tone="error">{state.error}</FormMessage>
       ) : null}
       <div className="sticky bottom-0 z-20 -mx-5 flex justify-end border-t border-border bg-background px-5 py-3 max-lg:bottom-[calc(var(--mobile-nav)+env(safe-area-inset-bottom))] lg:-mx-10 lg:px-10">
         <Button type="submit" variant="primary" disabled={pending}>

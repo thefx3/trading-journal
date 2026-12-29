@@ -30,9 +30,9 @@ describe("signed URL cache", () => {
   it("reuses a URL, then signs again well before it expires", async () => {
     const { get, wait } = setup();
     const first = await get("a");
-    wait(14);
+    wait(11 * 60);
     expect(await get("a")).toBe(first);
-    wait(2);
+    wait(2 * 60);
     expect(await get("a")).not.toBe(first);
   });
 

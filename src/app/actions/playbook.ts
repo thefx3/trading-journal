@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isUploadPath } from "@/lib/images/upload-rules";
 import { createClient } from "@/lib/supabase/server";
 
 export type PlaybookActionState =
@@ -17,19 +18,9 @@ type SectionInput = {
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
-const MAX_FILE_SIZE = 15 * 1024 * 1024;
+type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
-function isImage(file: File) {
-  return IMAGE_TYPES.has(file.type) && file.size <= MAX_FILE_SIZE;
-}
-
-function extensionFor(file: File) {
-  if (file.type === "image/jpeg") return "jpg";
-  if (file.type === "image/webp") return "webp";
-  return "png";
-}
-
+/** The browser has already put the images in Storage: see `sendImages`. */
 export async function savePlaybookChapter(
   _: PlaybookActionState,
   formData: FormData,
@@ -40,16 +31,63 @@ export async function savePlaybookChapter(
   } = await supabase.auth.getUser();
   if (!user) return { error: "Your session expired. Please sign in again." };
 
+  const submittedId = String(formData.get("chapterId") ?? "");
+  const chapterId =
+    submittedId ||
+    String(formData.get("uploadFolder") ?? "") ||
+    crypto.randomUUID();
+  if (!UUID_PATTERN.test(chapterId)) return { error: "Invalid chapter." };
+  const uploads = new Map(
+    [...formData].filter(
+      (entry): entry is [string, string] =>
+        entry[0] === "cover" || entry[0].startsWith("slide-"),
+    ),
+  );
+  const uploaded = [...uploads.values()];
+  if (!uploaded.every((path) => isUploadPath(path, user.id, chapterId)))
+    return { error: "The images could not be sent. Please save again." };
+
+  const failure = await storeChapter(supabase, {
+    userId: user.id,
+    chapterId,
+    isNew: !submittedId,
+    formData,
+    uploads,
+  });
+  if (failure) {
+    if (uploaded.length)
+      await supabase.storage.from("playbook-media").remove(uploaded);
+    return failure;
+  }
+  revalidatePath("/playbook");
+  revalidatePath(`/playbook/${chapterId}`);
+  redirect(`/playbook/${chapterId}`);
+}
+
+/** Checks and saves a chapter, or says why it could not. */
+async function storeChapter(
+  supabase: ServerSupabaseClient,
+  {
+    userId,
+    chapterId,
+    isNew,
+    formData,
+    uploads,
+  }: {
+    userId: string;
+    chapterId: string;
+    isNew: boolean;
+    formData: FormData;
+    /** Paths of the new images, by form field. */
+    uploads: Map<string, string>;
+  },
+): Promise<PlaybookActionState> {
   const title = String(formData.get("title") ?? "").trim();
   if (!title || title.length > 120)
     return {
       error: "Please add a chapter title of 120 characters or fewer.",
       fieldErrors: { title: ["A chapter title is required."] },
     };
-
-  const submittedId = String(formData.get("chapterId") ?? "");
-  const chapterId = submittedId || crypto.randomUUID();
-  if (!UUID_PATTERN.test(chapterId)) return { error: "Invalid chapter." };
 
   let sections: SectionInput[];
   try {
@@ -88,7 +126,7 @@ export async function savePlaybookChapter(
   let existingCover: string | null = null;
   let position = 0;
   const existingSlides = new Map<string, string>();
-  if (submittedId) {
+  if (!isNew) {
     const { data: chapter, error: chapterError } = await supabase
       .from("playbook_chapters")
       .select("cover_path, position")
@@ -120,69 +158,24 @@ export async function savePlaybookChapter(
     position = count ?? 0;
   }
 
-  const coverFile = formData.get("cover");
-  if (coverFile instanceof File && coverFile.size > 0 && !isImage(coverFile))
-    return { error: "The cover must be a PNG, JPEG or WebP under 15 MB." };
-
-  const files: { file: File; slideId: string; sectionId: string }[] = [];
-  for (const section of sections) {
-    for (const slide of section.slides) {
-      if (!slide.fileKey) {
-        if (!existingSlides.has(slide.id))
-          return { error: "A slide image is missing. Please add it again." };
-        continue;
-      }
-      const file = formData.get(slide.fileKey);
-      if (!(file instanceof File) || !file.size || !isImage(file))
-        return {
-          error: "Every slide must be a PNG, JPEG or WebP under 15 MB.",
-        };
-      files.push({ file, slideId: slide.id, sectionId: section.id });
+  const uploadedSlides = new Map<string, string>();
+  for (const slide of sections.flatMap((section) => section.slides)) {
+    if (!slide.fileKey) {
+      if (!existingSlides.has(slide.id))
+        return { error: "A slide image is missing. Please add it again." };
+      continue;
     }
+    const path = uploads.get(slide.fileKey);
+    if (!path)
+      return { error: "A slide image is missing. Please add it again." };
+    uploadedSlides.set(slide.id, path);
   }
+  const coverPath =
+    uploads.get("cover") ??
+    (formData.get("removeCover") === "true" ? null : existingCover);
 
-  const uploaded: string[] = [];
   let stalePaths: string[] = [];
   try {
-    let coverPath =
-      formData.get("removeCover") === "true" ? null : existingCover;
-    if (coverFile instanceof File && coverFile.size > 0) {
-      coverPath = `${user.id}/${chapterId}/cover-${crypto.randomUUID()}.${extensionFor(coverFile)}`;
-      const { error } = await supabase.storage
-        .from("playbook-media")
-        .upload(coverPath, coverFile, {
-          cacheControl: "31536000",
-          contentType: coverFile.type,
-          upsert: false,
-        });
-      if (error) throw error;
-      uploaded.push(coverPath);
-    }
-
-    const uploadedSlides = new Map<string, string>();
-    const uploadResults = await Promise.all(
-      files.map(async ({ file, slideId }) => {
-        const path = `${user.id}/${chapterId}/${crypto.randomUUID()}.${extensionFor(file)}`;
-        const { error } = await supabase.storage
-          .from("playbook-media")
-          .upload(path, file, {
-            cacheControl: "31536000",
-            contentType: file.type,
-            upsert: false,
-          });
-        return { error, path, slideId };
-      }),
-    );
-    uploaded.push(
-      ...uploadResults
-        .filter((result) => !result.error)
-        .map((result) => result.path),
-    );
-    const failedUpload = uploadResults.find((result) => result.error);
-    if (failedUpload?.error) throw failedUpload.error;
-    for (const result of uploadResults)
-      uploadedSlides.set(result.slideId, result.path);
-
     const slideRows = sections.flatMap((section) =>
       section.slides.map((slide, slidePosition) => ({
         id: slide.id,
@@ -198,7 +191,7 @@ export async function savePlaybookChapter(
     const { error: saveError } = await supabase.rpc("save_playbook_bundle", {
       p_chapter: {
         id: chapterId,
-        user_id: user.id,
+        user_id: userId,
         title,
         cover_path: coverPath,
         position,
@@ -223,8 +216,6 @@ export async function savePlaybookChapter(
       (path): path is string => Boolean(path) && !retainedPaths.has(path!),
     );
   } catch (error) {
-    if (uploaded.length)
-      await supabase.storage.from("playbook-media").remove(uploaded);
     const message = error instanceof Error ? error.message : "Save failed.";
     return {
       error: message.includes("save_playbook_bundle")
@@ -235,10 +226,6 @@ export async function savePlaybookChapter(
   // Out of the `try`: the chapter is saved, its new files must stay.
   if (stalePaths.length)
     await supabase.storage.from("playbook-media").remove(stalePaths);
-
-  revalidatePath("/playbook");
-  revalidatePath(`/playbook/${chapterId}`);
-  redirect(`/playbook/${chapterId}`);
 }
 
 export async function deletePlaybookChapter(formData: FormData) {

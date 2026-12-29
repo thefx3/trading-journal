@@ -1,7 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { saveTrade } from "@/app/actions/trades";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { saveTrade, type TradeActionState } from "@/app/actions/trades";
 import { forgetChart } from "@/components/charts/chart-canvas";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
@@ -24,7 +31,7 @@ import {
   cropTradeChart,
   recomposeTradeChart,
 } from "@/lib/images/compose-trade-chart";
-import { uploadTooLarge } from "@/lib/images/upload-limit";
+import { sendImages } from "@/lib/images/send-images";
 import type {
   Direction,
   ExecutionError,
@@ -106,9 +113,14 @@ export function TradeForm({
   timezone: string;
   trade?: EditableTrade;
 }) {
-  const [state, action, pending] = useActionState(saveTrade, undefined);
+  const [state, action, pending] = useActionState(
+    async (previous: TradeActionState, data: FormData) => {
+      const sent = await sendImages("trade-charts", trade?.id ?? null, data);
+      return "error" in sent ? sent : saveTrade(previous, sent.form);
+    },
+    undefined,
+  );
   const fileInput = useRef<HTMLInputElement>(null);
-  const existingFilesInput = useRef<HTMLInputElement>(null);
   const now = new Date();
   const contextById = useMemo(
     () => new Map(imageContexts.map((context) => [context.id, context])),
@@ -234,16 +246,6 @@ export function TradeForm({
     setUploadError(null);
   }
 
-  function setExistingCharts(next: ExistingCrop[]) {
-    setExistingCrops(next);
-    const transfer = new DataTransfer();
-    next.forEach((chart) => {
-      if (chart.replacementFile) transfer.items.add(chart.replacementFile);
-    });
-    if (existingFilesInput.current)
-      existingFilesInput.current.files = transfer.files;
-  }
-
   async function loadExistingSource(chart: ExistingCrop) {
     if (chart.sourceFile) return chart.sourceFile;
     const response = await fetch(chart.url);
@@ -348,7 +350,7 @@ export function TradeForm({
     try {
       const sourceFile = await loadExistingSource(target);
       const sourceUrl = createChartUrl(sourceFile);
-      setExistingCharts(
+      setExistingCrops(
         existingCrops.map((chart, chartIndex) =>
           chartIndex === index ? { ...chart, sourceFile, sourceUrl } : chart,
         ),
@@ -364,7 +366,7 @@ export function TradeForm({
   function changeInstrument(nextInstrument: string) {
     if (nextInstrument === instrument) return;
     setInstrument(nextInstrument);
-    setExistingCharts(
+    setExistingCrops(
       existingCrops.map((chart) => ({
         ...chart,
         instrumentSymbol: nextInstrument,
@@ -379,7 +381,7 @@ export function TradeForm({
     );
   }
   function updateExistingChart(index: number, changes: Partial<ExistingCrop>) {
-    setExistingCharts(
+    setExistingCrops(
       existingCrops.map((item, itemIndex) =>
         itemIndex === index ? { ...item, ...changes } : item,
       ),
@@ -473,7 +475,7 @@ export function TradeForm({
         // Saving puts the new file at the same address.
         forgetChart(target.url);
         revokeChartUrl(target.url);
-        setExistingCharts(
+        setExistingCrops(
           existingCrops.map((item, index) =>
             index === cropTarget.index
               ? {
@@ -503,36 +505,28 @@ export function TradeForm({
       <form
         id="trade-form"
         data-mode={mode}
-        action={action}
         noValidate
         onSubmit={(event) => {
-          const tooLarge = uploadTooLarge([
-            ...charts.map((chart) => chart.file),
-            ...existingCrops.flatMap((chart) => chart.replacementFile ?? []),
-          ]);
+          // Not an `action`: React would reset the form after a refused save.
+          event.preventDefault();
           if (!navigator.onLine) {
-            event.preventDefault();
             setUploadError(
               "You are offline. Keep this page open and save once you are connected.",
             );
           } else if (charts.some((chart) => !chart.cropApplied)) {
-            event.preventDefault();
             setUploadError("Frame every manual chart before saving the trade.");
-          } else if (tooLarge) {
-            event.preventDefault();
-            setUploadError(tooLarge);
-          } else setUploadError(null);
+          } else {
+            setUploadError(null);
+            const data = new FormData(event.currentTarget);
+            for (const { id, replacementFile } of existingCrops)
+              if (replacementFile)
+                data.set(`replacement-${id}`, replacementFile);
+            startTransition(() => action(data));
+          }
         }}
         className="grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_400px]"
       >
         <input type="hidden" name="tradeId" value={trade?.id ?? ""} />
-        <input
-          ref={existingFilesInput}
-          type="file"
-          name="existingCharts"
-          multiple
-          hidden
-        />
         <input type="hidden" name="journalMode" value={mode} />
         <input
           type="hidden"

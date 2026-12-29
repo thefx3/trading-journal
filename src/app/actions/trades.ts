@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isUploadPath, isUuid } from "@/lib/images/upload-rules";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_CHARTS } from "@/lib/trading/config";
 import { currentDateInTimezone } from "@/lib/trading/date";
@@ -11,12 +12,78 @@ import {
 } from "@/lib/validation/trade";
 export type TradeActionState =
   { error?: string; fieldErrors?: Record<string, string[]> } | undefined;
-const FILE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+/** `replacement-{id}`: the new file of a chart that was reframed. */
+const REPLACEMENT = "replacement-";
+type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
+/** The browser has already put the images in Storage: see `sendImages`. */
 export async function saveTrade(
   _: TradeActionState,
   formData: FormData,
+): Promise<TradeActionState> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Your session expired. Please sign in again." };
+  const submittedTradeId = String(formData.get("tradeId") || "");
+  const tradeId =
+    submittedTradeId ||
+    String(formData.get("uploadFolder") || "") ||
+    crypto.randomUUID();
+  if (!isUuid(tradeId)) return { error: "Invalid trade." };
+  const charts = formData.getAll("charts");
+  const replacements = new Map(
+    [...formData].flatMap(([name, path]) =>
+      name.startsWith(REPLACEMENT)
+        ? [[name.slice(REPLACEMENT.length), path] as const]
+        : [],
+    ),
+  );
+  const isOwn = (path: unknown) => isUploadPath(path, user.id, tradeId);
+  if (![...charts, ...replacements.values()].every(isOwn))
+    return { error: "Chart upload failed. Please save again." };
+
+  const failure = await storeTrade(supabase, {
+    userId: user.id,
+    tradeId,
+    isNew: !submittedTradeId,
+    formData,
+    charts: charts as string[],
+    replacements: replacements as Map<string, string>,
+  });
+  // The replacements were copied over the charts that they replace.
+  const unused = [
+    ...(failure ? (charts as string[]) : []),
+    ...(replacements.values() as Iterable<string>),
+  ];
+  if (unused.length) await supabase.storage.from("trade-charts").remove(unused);
+  if (failure) return failure;
+  revalidatePath("/journal");
+  revalidatePath("/trades");
+  redirect(`/trades/${tradeId}`);
+}
+
+/** Checks and saves a trade with its charts, or says why it could not. */
+async function storeTrade(
+  supabase: ServerSupabaseClient,
+  {
+    userId,
+    tradeId,
+    isNew,
+    formData,
+    charts,
+    replacements,
+  }: {
+    userId: string;
+    tradeId: string;
+    isNew: boolean;
+    formData: FormData;
+    /** Paths of the new charts. */
+    charts: string[];
+    /** Paths of the reframed charts, by chart. */
+    replacements: Map<string, string>;
+  },
 ): Promise<TradeActionState> {
   const parsed = tradeSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success)
@@ -24,36 +91,15 @@ export async function saveTrade(
       error: "Please review the highlighted fields.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Your session expired. Please sign in again." };
   const input = parsed.data;
-  const submittedTradeId = String(formData.get("tradeId") || "");
-  const tradeId = submittedTradeId || crypto.randomUUID();
-  const files = formData
-    .getAll("charts")
-    .filter((v): v is File => v instanceof File && v.size > 0);
-  const existingFiles = formData
-    .getAll("existingCharts")
-    .filter((v): v is File => v instanceof File && v.size > 0);
   const today = currentDateInTimezone(input.timezone);
   if (input.tradeDate > today)
     return {
       error: "Trades cannot be recorded for a future date.",
       fieldErrors: { tradeDate: ["Choose today or an earlier date."] },
     };
-  if (
-    [...files, ...existingFiles].some(
-      (file) => !FILE_TYPES.has(file.type) || file.size > MAX_FILE_SIZE,
-    )
-  )
-    return {
-      error: "Charts must be PNG, JPEG or WebP and no larger than 10 MB.",
-    };
   let existingImageCount = 0;
-  if (submittedTradeId) {
+  if (!isNew) {
     const { count, error: imageCountError } = await supabase
       .from("trade_images")
       .select("id", { count: "exact", head: true })
@@ -61,7 +107,7 @@ export async function saveTrade(
     if (imageCountError) return { error: imageCountError.message };
     existingImageCount = count ?? 0;
   }
-  if (files.length && existingImageCount + files.length > MAX_CHARTS)
+  if (charts.length && existingImageCount + charts.length > MAX_CHARTS)
     return { error: `A trade can contain up to ${MAX_CHARTS} charts.` };
   let imageMeta: unknown;
   try {
@@ -74,9 +120,9 @@ export async function saveTrade(
     return {
       error: `Chart metadata is invalid: ${metaResult.error.issues[0]?.message ?? "unknown validation error"}`,
     };
-  if (metaResult.data.length !== files.length)
+  if (metaResult.data.length !== charts.length)
     return {
-      error: `Chart metadata is incomplete (${files.length} file${files.length === 1 ? "" : "s"}, ${metaResult.data.length} description${metaResult.data.length === 1 ? "" : "s"}). Please remove and re-add the affected chart.`,
+      error: `Chart metadata is incomplete (${charts.length} file${charts.length === 1 ? "" : "s"}, ${metaResult.data.length} description${metaResult.data.length === 1 ? "" : "s"}). Please remove and re-add the affected chart.`,
     };
   let existingImageMeta: unknown = [];
   try {
@@ -91,11 +137,7 @@ export async function saveTrade(
   if (!existingMetaResult.success)
     return { error: "Existing chart crop metadata is invalid." };
   const existingIds = new Set(existingMetaResult.data.map((meta) => meta.id));
-  if (
-    existingFiles.some(
-      (file) => !existingIds.has(file.name.replace(/\.webp$/i, "")),
-    )
-  )
+  if ([...replacements.keys()].some((id) => !existingIds.has(id)))
     return { error: "Existing chart replacement metadata is invalid." };
   const contextIds = [
     ...new Set([
@@ -115,7 +157,7 @@ export async function saveTrade(
     input.realizedR > 0 ? "win" : input.realizedR < 0 ? "loss" : "be";
   const payload = {
     id: tradeId,
-    user_id: user.id,
+    user_id: userId,
     instrument_id: input.instrumentId,
     setup_id: null,
     trade_date: input.tradeDate,
@@ -136,94 +178,28 @@ export async function saveTrade(
     notes: input.notes || null,
     visibility: "private" as const,
   };
-  const uploaded: string[] = [];
-  const imageRows: Record<string, unknown>[] = [];
-  try {
-    if (existingFiles.length) {
-      const replacementIds = existingFiles.map((file) =>
-        file.name.replace(/\.webp$/i, ""),
-      );
-      const { data: existingRows, error: existingRowsError } = await supabase
-        .from("trade_images")
-        .select("id, storage_path")
-        .eq("trade_id", tradeId)
-        .in("id", replacementIds);
-      if (existingRowsError || existingRows?.length !== existingFiles.length)
-        throw (
-          existingRowsError ??
-          new Error("One or more existing charts are unavailable.")
-        );
-      const rowsById = new Map(existingRows.map((row) => [row.id, row]));
-      for (const file of existingFiles) {
-        const row = rowsById.get(file.name.replace(/\.webp$/i, ""));
-        if (!row) throw new Error("Existing chart replacement is incomplete.");
-        const { error } = await supabase.storage
-          .from("trade-charts")
-          .upload(row.storage_path, file, {
-            cacheControl: "0",
-            contentType: file.type,
-            upsert: true,
-          });
-        if (error) throw error;
-      }
-    }
-    const uploadResults = await Promise.all(
-      files.map(async (file, i) => {
-        const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-        const path = `${user.id}/${tradeId}/${crypto.randomUUID()}.${ext}`;
-        const { error } = await supabase.storage
-          .from("trade-charts")
-          .upload(path, file, {
-            cacheControl: "31536000",
-            contentType: file.type,
-            upsert: false,
-          });
-        if (error) return { error, path, row: null };
-        const meta = metaResult.data[i];
-        return {
-          error: null,
-          path,
-          row: {
-            trade_id: tradeId,
-            storage_path: path,
-            image_type: meta.imageType,
-            context_id: meta.contextId,
-            timeframe: meta.timeframe,
-            instrument_symbol: meta.instrumentSymbol,
-            capture_preset: meta.capturePreset,
-            is_composed: meta.isComposed,
-            position: i + existingImageCount,
-            crop_x: meta.cropX,
-            crop_y: meta.cropY,
-            crop_width: meta.cropWidth,
-            crop_height: meta.cropHeight,
-            crop_zoom: meta.cropZoom,
-            crop_rotation: meta.cropRotation,
-            aspect_ratio: meta.aspectRatio,
-          },
-        };
-      }),
-    );
-    uploaded.push(
-      ...uploadResults
-        .filter((result) => !result.error)
-        .map((result) => result.path),
-    );
-    const failedUpload = uploadResults.find((result) => result.error);
-    if (failedUpload?.error) throw failedUpload.error;
-    imageRows.push(
-      ...uploadResults.flatMap((result) => (result.row ? [result.row] : [])),
-    );
-  } catch (error) {
-    if (uploaded.length)
-      await supabase.storage.from("trade-charts").remove(uploaded);
-    return {
-      error:
-        error instanceof Error
-          ? error.message
-          : "Chart upload failed. No database changes were saved.",
-    };
+  if (replacements.size) {
+    const error = await replaceCharts(supabase, tradeId, replacements);
+    if (error) return { error };
   }
+  const imageRows = metaResult.data.map((meta, i) => ({
+    trade_id: tradeId,
+    storage_path: charts[i],
+    image_type: meta.imageType,
+    context_id: meta.contextId,
+    timeframe: meta.timeframe,
+    instrument_symbol: meta.instrumentSymbol,
+    capture_preset: meta.capturePreset,
+    is_composed: meta.isComposed,
+    position: i + existingImageCount,
+    crop_x: meta.cropX,
+    crop_y: meta.cropY,
+    crop_width: meta.cropWidth,
+    crop_height: meta.cropHeight,
+    crop_zoom: meta.cropZoom,
+    crop_rotation: meta.cropRotation,
+    aspect_ratio: meta.aspectRatio,
+  }));
   const existingRows = existingMetaResult.data.map((meta) => ({
     id: meta.id,
     context_id: meta.contextId,
@@ -245,8 +221,6 @@ export async function saveTrade(
     p_existing_images: existingRows,
   });
   if (saveError) {
-    if (uploaded.length)
-      await supabase.storage.from("trade-charts").remove(uploaded);
     const migrationMissing =
       saveError.message.includes("save_trade_bundle") ||
       saveError.message.includes("schema cache") ||
@@ -257,9 +231,39 @@ export async function saveTrade(
         : saveError.message,
     };
   }
-  revalidatePath("/journal");
-  revalidatePath("/trades");
-  redirect(`/trades/${tradeId}`);
+}
+
+/** Puts the reframed charts at the address of the saved ones. */
+async function replaceCharts(
+  supabase: ServerSupabaseClient,
+  tradeId: string,
+  replacements: Map<string, string>,
+) {
+  const { data: rows, error: rowsError } = await supabase
+    .from("trade_images")
+    .select("id, storage_path")
+    .eq("trade_id", tradeId)
+    .in("id", [...replacements.keys()]);
+  if (rowsError) return rowsError.message;
+  if (rows.length !== replacements.size)
+    return "One or more existing charts are unavailable.";
+  const bucket = supabase.storage.from("trade-charts");
+  // All read first: a file that is missing must not leave half of them changed.
+  const files = await Promise.all(
+    rows.map(async (row) => ({
+      path: row.storage_path,
+      ...(await bucket.download(replacements.get(row.id)!)),
+    })),
+  );
+  for (const { data, error } of files) if (!data) return error.message;
+  for (const { path, data } of files) {
+    const { error } = await bucket.upload(path, data!, {
+      cacheControl: "0",
+      contentType: data!.type,
+      upsert: true,
+    });
+    if (error) return error.message;
+  }
 }
 
 export async function deleteTrade(formData: FormData) {

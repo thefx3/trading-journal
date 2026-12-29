@@ -11,7 +11,9 @@ Updated 2026-12-29.
 - **Security:** Next.js 16.3.0 → 16.5.3 (several critical flaws, one in the image route) and `npm audit fix`: 18 known vulnerabilities → 0. Basic security headers.
 - **Data loss fixed:** "Clean unused files" deleted charts in use beyond 1000 charts; deleting a trade or a chart lost its files when the database refused.
 - **Reads:** complete beyond 1000 rows (they were cut without an error), only the columns in use, signed URLs reused.
-- **Saving:** the 1 MB limit of Server Actions is now 4.5 MB, with a clear message above 4 MB. The form is kept.
+- **Saving:** images go straight from the browser to Storage, 10 MB per chart and 15 MB per slide, with no limit per save. The form is kept when a save is refused.
+- **Session:** reads check its signature without calling Supabase; mutations still ask it.
+- **Signed URLs:** 24 hours instead of one.
 - **Outage:** Supabase being down no longer signs the user out nor deletes the offline copies. "Try again" reloads the data.
 - Reframed charts show their new frame at once. Playbook previews are released from memory.
 - `npm test` works in VS Code terminals. Unused `previous-trading-date.ts` removed.
@@ -29,26 +31,23 @@ Updated 2026-12-29.
 
 ## Checks
 
-- `npm run check`: types, lint, 79 tests, build.
+- `npm run check`: types, lint, 89 tests, build.
 - Screens compared with `main` in light and dark, 1440 and 390 px: same layout; only the sharpness of some charts differs.
 - In Chrome: create, frame, reframe and delete, playbook save, journal scroll, lightbox, storage cleanup, outage with and without offline copies, signed-out redirects.
-- **Not tested:** real Supabase data, the Vercel deployment, Safari and a real iPhone, session refresh with a real expired token.
+- **Not tested:** real Supabase data, Safari and a real iPhone.
 
 ## Open issues
 
 - Reframing a saved chart overwrites its file before the database is updated: if that update fails, the new frame stays. Fixing it needs a migration, since `save_trade_bundle` cannot change a path.
-- A page left open for more than 45 minutes cannot load charts that it has not shown yet.
-- The playbook says "15 MB max", but Vercel refuses more than 4.5 MB per save.
+- If the browser closes between sending the images and saving, their files stay in Storage. Settings removes the charts, but nothing removes playbook images.
 - New charts start at `5min` and the first instrument, since detection came from the extension.
 - After a refused save, the server says "Please review the highlighted fields" but no field is highlighted.
 - In dark mode, inverted charts show solid black candles as solid white. The user has yet to confirm that this reads well.
 - `NEXT_PUBLIC_TRADING_EXTENSION_ID` is unused and can be removed from Vercel if it is set there.
 
-**Needs the user's approval:** uploading images directly to Storage (no size limit per save), `getClaims()` instead of `getUser()` (fewer authentication calls), longer signed URLs.
-
 **Blockers:** none.
 
-**Next action:** the user reviews the branch, then commits, merges and deploys it. The Next.js update is urgent.
+**Next action:** on the live site, the user saves a trade with a new chart, reframes a chart and saves a playbook slide. In Supabase, **JWT Keys** tells whether the project uses an asymmetric key, which the session check needs to save calls.
 
 ## Resume prompt
 

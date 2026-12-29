@@ -1,7 +1,7 @@
 /** How long a signed URL works, in seconds. */
-export const SIGNED_URL_LIFETIME = 3600;
-/** Reused for this long: a page can then stay open for 45 minutes at least. */
-const REUSE_MS = 15 * 60 * 1000;
+export const SIGNED_URL_LIFETIME = 24 * 3600;
+/** Reused for this long: a page can then stay open for 12 hours at least. */
+const REUSE_MS = 12 * 3600 * 1000;
 const MAX_ENTRIES = 5000;
 const BATCH_SIZE = 100;
 

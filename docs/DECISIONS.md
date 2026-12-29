@@ -4,7 +4,11 @@ Newest first. Add an entry only when the reason is not obvious from the code.
 
 ## 2026-12-29 — Optimization pass
 
-- Signed URLs still last one hour. Reusing them for 15 minutes leaves an open page 45 minutes of valid URLs at least, instead of 60. Longer-lived URLs would keep images cached between visits, but it is a security choice left to the user.
+- Approved by the user: images go straight to Storage, sessions are checked by signature for reads, and signed URLs last 24 hours.
+- Signature check: a session revoked elsewhere can still read until its token expires, one hour at most. The database already accepts such a token, so little is lost. Mutations still ask Supabase. It saves calls only if the project signs with an asymmetric key; otherwise the library asks Supabase as before.
+- 24-hour URLs: anyone who gets a copied image link can open it for that long. In exchange, a page left open for 12 hours still loads its charts.
+- The storage cleanup skips files less than one hour old: they may belong to a trade being saved in another tab.
+- The trade form is submitted from `onSubmit`, not `action`: React resets the form after an `action`, even when the save was refused.
 - Links to a day or a trade are not prefetched: these pages have no `loading.tsx`, so a prefetch brought no data and cost one authentication call per link. The main tabs still are.
 - `trade-form.tsx` was not split, for the reason given on 2026-12-28.
 

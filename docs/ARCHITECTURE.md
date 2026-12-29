@@ -1,33 +1,34 @@
 # Architecture
 
-| Path                                        | Role                                                                                                                 |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `src/app/(app)/`                            | Authenticated routes: journal, calendar, trades, playbook, profile, settings                                         |
-| `src/app/login/`, `src/app/manifest.ts`     | Sign-in; PWA manifest                                                                                                |
-| `src/app/actions/`                          | Server Actions: every mutation, plus the charts loaded while scrolling (`feed.ts`)                                   |
-| `src/proxy.ts`                              | Session refresh and redirects for protected routes                                                                   |
-| `src/components/<domain>/`                  | UI by domain: `journal`, `calendar`, `trades`, `charts`, `playbook`, `settings`, `mobile`, `layout`, `theme`, `auth` |
-| `src/components/ui/`                        | Shared primitives: buttons, fields, text choices, popover, dialog, messages, date pickers                            |
-| `src/hooks/`                                | State kept in the URL (`useUrlQuery`, `useModeFilter`), charts loaded on the way, snap scrolling (`useSnapScroll`)   |
-| `src/lib/supabase/`                         | Server client, all read queries (`queries.ts`), full reads (`fetch-all.ts`), signed URLs (`signed-urls.ts`)          |
-| `src/lib/trading/`                          | Pure domain logic: metrics, filters, mode filter, chart order, dates, sessions, display format, profile              |
-| `src/lib/images/`                           | Browser-side chart optimization and composition (Canvas)                                                             |
-| `src/lib/validation/`                       | Zod schemas for submitted trades                                                                                     |
-| `src/types/database.ts`                     | Shared domain types, written by hand                                                                                 |
-| `supabase/migrations/`, `supabase/seed.sql` | Schema history and instruments                                                                                       |
+| Path                                        | Role                                                                                                                                |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/(app)/`                            | Authenticated routes: journal, calendar, trades, playbook, profile, settings                                                        |
+| `src/app/login/`, `src/app/manifest.ts`     | Sign-in; PWA manifest                                                                                                               |
+| `src/app/actions/`                          | Server Actions: every mutation, plus the charts loaded while scrolling (`feed.ts`)                                                  |
+| `src/proxy.ts`                              | Session refresh and redirects for protected routes                                                                                  |
+| `src/components/<domain>/`                  | UI by domain: `journal`, `calendar`, `trades`, `charts`, `playbook`, `settings`, `mobile`, `layout`, `theme`, `auth`                |
+| `src/components/ui/`                        | Shared primitives: buttons, fields, text choices, popover, dialog, messages, date pickers                                           |
+| `src/hooks/`                                | State kept in the URL (`useUrlQuery`, `useModeFilter`), charts loaded on the way, snap scrolling (`useSnapScroll`)                  |
+| `src/lib/supabase/`                         | Server client, all read queries (`queries.ts`), full reads (`fetch-all.ts`), signed URLs (`signed-urls.ts`), session (`session.ts`) |
+| `src/lib/trading/`                          | Pure domain logic: metrics, filters, mode filter, chart order, dates, sessions, display format, profile                             |
+| `src/lib/images/`                           | Browser-side chart optimization and composition (Canvas), images sent to Storage (`send-images.ts`)                                 |
+| `src/lib/validation/`                       | Zod schemas for submitted trades                                                                                                    |
+| `src/types/database.ts`                     | Shared domain types, written by hand                                                                                                |
+| `supabase/migrations/`, `supabase/seed.sql` | Schema history and instruments                                                                                                      |
 
 Tests sit next to the code they cover (`*.test.ts`).
 
 ## Data flow
 
-Server Components call `lib/supabase/queries.ts` → props → client components. Mutations go through Server Actions, which validate input, check the user, write to Storage, call an RPC, then revalidate. There is no Supabase client in the browser and no API route.
+Server Components call `lib/supabase/queries.ts` → props → client components. Mutations go through Server Actions, which check the user, validate input, call an RPC, then revalidate. There is no Supabase client in the browser and no API route.
 
 - Supabase returns 1000 rows at most, without an error. Any read that can grow goes through `fetchAll`.
 - `Trade` holds the columns that the app reads, and queries ask for those only. A new field needs both.
-- Signed URLs are reused for 15 minutes, so that the image optimizer and the browser can keep the images. The key includes `trades.updated_at`, because reframing a chart replaces its file.
+- Signed URLs last 24 hours and are reused for 12, so that the image optimizer and the browser can keep the images. The key includes `trades.updated_at`, because reframing a chart replaces its file.
 - Deleting removes the rows first, then the files: a file left behind is harmless.
 - Supabase being down is not a sign-out (`isAuthUnavailable`): `proxy.ts` lets the request through and the layout throws. Redirecting to the sign-in page would delete the offline copies.
-- Images are sent inside Server Actions: 4 MB per save at most (`lib/images/upload-limit.ts`).
+- New images go straight from the browser to Storage: Vercel refuses requests over 4.5 MB. `sendImages` asks `prepareUploads` for one signed address per file, sends the files, then submits the form with their paths. The save action accepts only paths of this user and this trade or chapter, and removes the files if the save is refused. A reframed chart goes to its own path first; the action then copies it over the saved one.
+- Reads check the session with `readSession` (signature only), mutations with `getUser` (asks Supabase).
 
 Mobile and desktop are separate component trees on some pages (`lg:hidden` / `hidden lg:block`), so a UI change often needs both.
 

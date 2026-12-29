@@ -1,4 +1,5 @@
 import { isAuthUnavailable } from "@/lib/supabase/auth-error";
+import { readSession } from "@/lib/supabase/session";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -21,10 +22,14 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { pathname } = request.nextUrl;
+  // The sign-in page asks Supabase, to let a session revoked elsewhere sign in
+  // again.
+  const { user, error } = pathname.startsWith("/login")
+    ? await supabase.auth
+        .getUser()
+        .then(({ data, error }) => ({ user: data.user, error }))
+    : await readSession(supabase);
   // Supabase is down: the session may be valid. Signing in would not help, and
   // the sign-in page deletes the offline copies. The layout shows the error.
   if (isAuthUnavailable(error)) return response;
@@ -35,7 +40,6 @@ export async function proxy(request: NextRequest) {
     response.cookies.getAll().forEach((cookie) => target.cookies.set(cookie));
     return target;
   };
-  const { pathname } = request.nextUrl;
   if (!user && PROTECTED.some((path) => pathname.startsWith(path)))
     return redirect("/login");
   if (user && pathname.startsWith("/login")) return redirect("/journal");

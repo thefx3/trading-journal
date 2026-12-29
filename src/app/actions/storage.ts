@@ -10,12 +10,15 @@ export type StorageCleanupState =
 /** Folders listed at the same time. */
 const PARALLEL = 10;
 const REMOVE_BATCH = 100;
+/** A newer file can belong to a trade that is being saved in another tab. */
+const GRACE_MS = 60 * 60 * 1000;
 
 async function listAll(
   storage: Awaited<ReturnType<typeof createClient>>["storage"],
   path: string,
 ) {
-  const entries: { name: string; id: string | null }[] = [];
+  const entries: { name: string; id: string | null; created_at?: string }[] =
+    [];
   let offset = 0;
 
   while (true) {
@@ -25,7 +28,13 @@ async function listAll(
       sortBy: { column: "name", order: "asc" },
     });
     if (error) throw error;
-    entries.push(...(data ?? []).map(({ name, id }) => ({ name, id })));
+    entries.push(
+      ...(data ?? []).map(({ name, id, created_at }) => ({
+        name,
+        id,
+        created_at: created_at ?? undefined,
+      })),
+    );
     if (!data || data.length < 100) break;
     offset += data.length;
   }
@@ -50,13 +59,17 @@ export async function cleanupOrphanedCharts(
     const folders = (await listAll(supabase.storage, user.id))
       .filter((entry) => !entry.id)
       .map((folder) => `${user.id}/${folder.name}`);
+    const newest = Date.now() - GRACE_MS;
     const storedPaths: string[] = [];
     for (let i = 0; i < folders.length; i += PARALLEL) {
       const listed = await Promise.all(
         folders.slice(i, i + PARALLEL).map(async (folder) => {
           const files = await listAll(supabase.storage, folder);
           return files
-            .filter((file) => file.id)
+            .filter(
+              ({ id, created_at }) =>
+                id && !(Date.parse(created_at ?? "") > newest),
+            )
             .map((file) => `${folder}/${file.name}`);
         }),
       );
